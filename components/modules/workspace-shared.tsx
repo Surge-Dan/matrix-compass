@@ -47,6 +47,68 @@ function initialValues(config: WorkspaceConfig, row: WorkspaceRow | null) {
   }));
 }
 
+type AccountLink = {
+  id: string; title: string; date: string | null;
+  direction?: string; amount?: number | null; currency?: string;
+};
+const groupsForDeletion = [["works","作品"],["finance","收支"],["reviews","复盘"]] as const;
+type AccountLinks = Record<typeof groupsForDeletion[number][0], AccountLink[]>;
+
+function AccountDeletion({ row, targets, busy, error, cancel, remove, preview }: {
+  row: WorkspaceRow; targets: WorkspaceRow[]; busy: boolean; error: string;
+  cancel(): void; remove(): void; preview(id: string): void;
+}) {
+  const [links, setLinks] = useState<AccountLinks | null>(null);
+  const [failure, setFailure] = useState("");
+  const [attempt, retry] = useState(0);
+  const [destination, choose] = useState("");
+  const heading = useId();
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setFailure("");
+    workspaceApi<AccountLinks>("/api/accounts?id=" + encodeURIComponent(row.id) + "&references=1", { signal })
+      .then(result => {
+        if (!groupsForDeletion.every(([key]) => Array.isArray(result?.[key]))) throw new Error("无法核对关联记录。");
+        if (!signal.aborted) setLinks(result);
+      })
+      .catch(reason => { if (!signal.aborted) setFailure(errorText(reason)); });
+    return () => controller.abort();
+  }, [row.id, attempt]);
+
+  const linked = links && groupsForDeletion.some(([key]) => links[key].length);
+  return <section className="cw-confirm cw-account-delete" role="alertdialog" aria-labelledby={heading}>
+    <h3 id={heading}>删除账号 · {labelFor(platformChoices,row.platform)} · {String(row.name)}</h3>
+    {failure ? <p role="alert">{failure}</p> : !links ? <p role="status">正在核对关联记录…</p> : linked ? <>
+      <p>以下记录仍属于这个账号，不能直接删除。若只是暂时不用，可以取消并停用账号。</p>
+      {groupsForDeletion.map(([key, label]) => links[key].length ? (
+        <details key={key} open={links[key].length <= 5}>
+          <summary>{label}（{links[key].length}）</summary>
+          <ul>{links[key].map(item => <li key={item.id}>
+            {item.date && Number.isFinite(Date.parse(item.date)) && <time>{chinaDate(item.date)}</time>}
+            {key === "finance" && <strong>{item.direction === "income" ? "收入" : "支出"} {item.amount == null ? "金额待补" : formatYuan(item.amount,item.currency)}</strong>}
+            {item.title}
+          </li>)}</ul>
+        </details>
+      ) : null)}
+      {targets.length ? <label>全部转移到
+        <select value={destination} disabled={busy} onChange={e => choose(e.target.value)}>
+          <option value="">请选择接收账号</option>
+          {targets.map(a => <option key={a.id} value={a.id}>{labelFor(platformChoices,a.platform)} · {String(a.name)}</option>)}
+        </select>
+      </label> : <p>需要转移时，请先新增接收账号。</p>}
+      <p>确认合并后，原账号将移出列表。预览不会修改数据。</p>
+    </> : <p>没有关联作品、收支或复盘。确认从列表移除这个账号？</p>}
+    {error && <p className="cw-error" role="alert">{error}</p>}
+    <div className="cw-actions">
+      <button type="button" autoFocus disabled={busy} onClick={cancel}>取消删除</button>
+      {failure && <button type="button" onClick={() => retry(n => n+1)}>重新检查</button>}
+      {linked && targets.length > 0 && <button type="button" className="cw-primary" disabled={busy || !destination} onClick={() => preview(destination)}>预览转移</button>}
+      {links && !linked && <button type="button" className="cw-danger" disabled={busy} onClick={remove}>确认删除</button>}
+    </div>
+  </section>;
+}
+
 function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClose, onSaved }: { config: WorkspaceConfig; seed?:Record<string,string>; row: WorkspaceRow | null; accounts: WorkspaceRow[]; contents: WorkspaceRow[]; linksReady: boolean; onClose(): void; onSaved(message: string): Promise<void> }) {
   const [form, setForm] = useState(() => ({...initialValues(config, row), ...seed}));
   const [busy, setBusy] = useState(false); const lock = useRef(false);
@@ -61,7 +123,8 @@ function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClo
     const element = dialog.current; element?.showModal();
     return () => { element?.close(); previous?.focus(); };
   }, []);
-  async function save(deleting = false) {
+  const targets = accountEdit ? accounts.filter(a => a.id !== row.id && a.name !== UNASSIGNED_ACCOUNT_NAME && a.status !== "archived") : [];
+  async function save(deleting = false, destination = mergeInto) {
     if (lock.current || (!deleting && !linksReady)) return;
     lock.current = true; setBusy(true); setError("");
     try {
@@ -75,12 +138,16 @@ function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClo
         }
         if (config.finance && !row) payload.currency = "CNY";
       }
-      if(!deleting && changingOwner && row){
-        const change=mergeInto?{mergeInto}:payload;
+      if(!deleting && (changingOwner || destination) && row){
+        const change=destination?{mergeInto:destination}:payload;
         const response=await workspaceApi<NonNullable<typeof impact>>("/api/accounts?id="+encodeURIComponent(row.id),{
           method:"PATCH",body:JSON.stringify({...change,...(impact?{token:impact.token}:{preview:true})})
         });
-        if(!impact){setImpact(response);return;}
+        if (!impact) {
+          setImpact(response);
+          if (destination) { setMergeInto(destination); setConfirming(false); }
+          return;
+        }
         await onSaved(mergeInto?"已备份并合并账号，关联记录已转移。":"已备份并更新平台。");
         onClose();return;
       }
@@ -92,12 +159,14 @@ function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClo
   }
   return <dialog ref={dialog} className="cw-dialog" aria-labelledby={`${uid}-heading`} onCancel={(event) => { event.preventDefault(); if (!lock.current) { if (confirming) setConfirming(false); else onClose(); } }}>
     <header className="cw-editor-header"><div><p className="cw-caption">{row ? "查看与编辑" : "创建记录"}</p><h2 id={`${uid}-heading`}>{row ? config.singular + "详情" : "新增" + config.singular}</h2></div><button type="button" aria-label="关闭详情" disabled={busy} onClick={onClose}>关闭</button></header>
-    <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    {confirming && accountEdit ? <AccountDeletion row={row} targets={targets} busy={busy} error={error}
+      cancel={() => { setError(""); setConfirming(false); }} remove={() => void save(true)} preview={id => void save(false,id)}
+    /> : <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {accountEdit && <label className="account-merge">账号操作
         <select value={mergeInto} disabled={busy||confirming||!!impact} onChange={e=>{setMergeInto(e.target.value);setError("");}}>
           <option value="">编辑当前账号</option>
           <optgroup label="合并到已有账号">
-            {accounts.filter(a=>a.id!==row.id && a.name!==UNASSIGNED_ACCOUNT_NAME).map(a=>
+            {targets.map(a=>
               <option key={a.id} value={a.id}>合并到 · {labelFor(platformChoices,a.platform)} · {String(a.name)}</option>)}
           </optgroup>
         </select>
@@ -122,9 +191,9 @@ function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClo
         <p>确认后先自动备份。合并不能一键撤销。</p>
         <button type="button" disabled={busy} onClick={()=>setImpact(null)}>返回修改</button>
       </section>}
-      <footer className="cw-actions"><button className="cw-primary" type="submit" disabled={busy || confirming || !linksReady}>{busy ? changingOwner ? "正在处理…" : "正在保存…" : changingOwner ? impact ? mergeInto ? "备份并确认合并":"备份并修改平台" : "预览影响" : row ? "保存修改" : "创建记录"}</button>{row && !changingOwner ? <button className="cw-danger" type="button" disabled={busy || confirming} onClick={() => setConfirming(true)}>删除记录</button> : null}</footer>
-    </form>
-    {confirming ? <section className="cw-confirm" role="alertdialog" aria-modal="true" aria-labelledby={`${uid}-delete`}><h3 id={`${uid}-delete`}>确认删除这条{config.singular}？</h3><p>{config.endpoint === "reviews" || config.endpoint === "experiments" ? "删除后无法恢复，请确认已保留需要的内容。" : "记录将从当前列表移除。"}</p><div className="cw-actions"><button type="button" autoFocus disabled={busy} onClick={() => setConfirming(false)}>取消删除</button><button type="button" className="cw-danger" disabled={busy} onClick={() => void save(true)}>{busy ? "正在删除…" : "确认删除"}</button></div></section> : null}
+      <footer className="cw-actions"><button className="cw-primary" type="submit" disabled={busy || confirming || !linksReady}>{busy ? changingOwner ? "正在处理…" : "正在保存…" : changingOwner ? impact ? mergeInto ? "备份并确认合并":"备份并修改平台" : "预览影响" : row ? "保存修改" : "创建记录"}</button>{row && !changingOwner ? <button className="cw-danger" type="button" disabled={busy || confirming} onClick={() => { setError(""); setConfirming(true); }}>删除记录</button> : null}</footer>
+    </form>}
+    {confirming && !accountEdit ? <section className="cw-confirm" role="alertdialog" aria-modal="true" aria-labelledby={`${uid}-delete`}><h3 id={`${uid}-delete`}>确认删除这条{config.singular}？</h3><p>{config.endpoint === "reviews" || config.endpoint === "experiments" ? "删除后无法恢复，请确认已保留需要的内容。" : "记录将从当前列表移除。"}</p><div className="cw-actions"><button type="button" autoFocus disabled={busy} onClick={() => setConfirming(false)}>取消删除</button><button type="button" className="cw-danger" disabled={busy} onClick={() => void save(true)}>{busy ? "正在删除…" : "确认删除"}</button></div></section> : null}
     {row && config.detail && !confirming ? <div className="cw-extra">{config.detail(row)}</div> : null}
   </dialog>;
 }

@@ -5,17 +5,38 @@ import type { AccountRecord } from "../repositories/accounts";
 import type { DatabaseClient, DatabaseStatement } from "../repositories/database";
 
 type Row = Record<string,string|number|null>;
+type AtomicDatabase = DatabaseClient & { batch(statements:DatabaseStatement[]):Promise<{results:Row[]}[]> };
+
+async function linkedRecords(db: AtomicDatabase, from: string) {
+  const names=["contents","finance_entries","reviews"];
+  const queries=names.map(name=>`SELECT * FROM ${name} WHERE account_id=? AND ${name==="reviews"?"1":"deleted_at IS NULL"} ORDER BY id`);
+  const data=await db.batch(queries.map(q=>db.prepare(q).bind(from)));
+  return { queries, data };
+}
+
+export async function accountReferences(db: DatabaseClient, from: string) {
+  const { data } = await linkedRecords(db as AtomicDatabase, from);
+  const [works, finance, reviews] = data.map(result => result.results);
+  const titles = new Map(works.map(work => [work.id, work.title]));
+  return {
+    works: works.map(r => ({ id:r.id, title:r.title, date:r.published_at ?? r.planned_at })),
+    finance: finance.map(r => ({
+      id:r.id, title:titles.get(r.content_id) || r.note || r.counterparty || "",
+      date:r.occurred_at, direction:r.direction, amount:r.amount_minor, currency:r.currency
+    })),
+    reviews: reviews.map(r => ({ id:r.id, title:r.title, date:r.reviewed_at ?? r.created_at }))
+  };
+}
+
 export async function accountChange(db:DatabaseClient, current:AccountRecord, input:AccountRecord, target:AccountRecord|null, token?:string) {
-  const atomic=db as DatabaseClient & { batch(statements:DatabaseStatement[]):Promise<{results:Row[]}[]> };
+  const atomic=db as AtomicDatabase;
   if (!atomic.batch) throw new Error("当前数据库不支持安全合并。");
   if (target && (current.id===target.id || target.status==="archived" || target.name===UNASSIGNED_ACCOUNT_NAME))
     throw new Error("请选择另一个有效的自有账号。");
   if (input.status==="archived") throw new Error("请先完成平台修改，再处理停用。");
   const from=current.id;
   const to=target?.id ?? from;
-  const names=["contents","finance_entries","reviews"];
-  const queries=names.map(name=>`SELECT * FROM ${name} WHERE account_id=? AND ${name==="reviews"?"1":"deleted_at IS NULL"} ORDER BY id`);
-  const data=await atomic.batch(queries.map(q=>db.prepare(q).bind(from)));
+  const {queries,data}=await linkedRecords(atomic,from);
   const [works,finance,reviews]=data.map(d=>d.results);
   if (target && await db.prepare("SELECT 1 FROM contents a JOIN contents b ON a.external_id=b.external_id WHERE a.account_id=? AND b.account_id=? AND a.deleted_at IS NULL LIMIT 1").bind(from,to).first())
     throw new Error("两个账号存在相同作品编号，请先核对重复记录，未执行合并。");

@@ -222,6 +222,12 @@ it("previews, backs up, moves linked records and rejects stale merges", async ()
   const a=await account(), b=await account(), c=await content(a.id);
   const f=await finance(a.id,{contentId:c.id,settlementStatus:"partial",settledAmountMinor:2000});
   const review=await data(await call("reviews","POST",{accountId:a.id,contentId:c.id,title:"测试复盘"}));
+  const references = async (id:string) => data(await call("accounts","GET",undefined,id+"&references=1"));
+  expect(await references(b.id)).toEqual({works:[],finance:[],reviews:[]});
+  expect(await references(a.id)).toMatchObject({
+    works:[{id:c.id,title:c.title}], finance:[{id:f.id,title:c.title,amount:10000}],
+    reviews:[{id:review.id,title:"测试复盘"}]
+  });
   const patch=async (body:object)=>data(await call("accounts","PATCH",body,a.id));
   const platform=await patch({platform:"douyin",preview:true});
   expect(platform).toMatchObject({works:1,finance:1,reviews:1});

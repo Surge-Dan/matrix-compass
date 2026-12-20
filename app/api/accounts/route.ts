@@ -1,4 +1,4 @@
-import { accountChange } from "../../../lib/application/account-change";
+import { accountChange, accountReferences } from "../../../lib/application/account-change";
 import { UNASSIGNED_ACCOUNT_NAME } from "../../../lib/imports/attribution";
 import { validateAccountInput } from "../../../lib/domain/account";
 import { createAccountRepository, type AccountRecord } from "../../../lib/repositories/accounts";
@@ -27,6 +27,9 @@ export async function createAccountsResponse(request: Request, database: Databas
     const found = Boolean(existing && existing.status !== "archived");
     if (id && !found) return json({ code: "NOT_FOUND", message: "记录不存在或已删除。" }, 404, requestId);
     if (request.method === "GET") {
+      if (id && new URL(request.url).searchParams.get("references") === "1") {
+        return json(await accountReferences(database, id), 200, requestId);
+      }
       if (id) return json(existing, 200, requestId);
       return json(await repository.list(), 200, requestId);
     }

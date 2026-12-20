@@ -61,3 +61,12 @@
 .cw-month-panel button:hover { background:var(--studio-pine-soft); }
 .cw-month-panel button[aria-pressed=true] { color:var(--studio-on-accent); background:var(--studio-pine-deep); }
 .cw-month-panel footer { border-top:1px solid var(--studio-line); padding-top:6px; }
+
+.cw-account-delete { display:grid; gap:14px; overflow-wrap:anywhere; }
+.cw-account-delete > * { min-width:0; margin:0; }
+.cw-account-delete summary { cursor:pointer; font-weight:600; padding:6px 0; }
+.cw-account-delete ul { max-height:22vh; overflow:auto; padding:0; margin:0; }
+.cw-account-delete li { padding:6px 0; list-style:none; line-height:1.6; }
+.cw-account-delete time, .cw-account-delete strong { margin-right:10px; font-variant-numeric:tabular-nums; }
+.cw-account-delete label { display:grid; gap:6px; }
+.cw-account-delete select { width:100%; min-width:0; }

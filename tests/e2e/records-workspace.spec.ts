@@ -28,6 +28,10 @@ async function setup(page: Page) {
     const request = route.request(); const url = new URL(request.url()); const kind = url.pathname.split("/").at(-1)!;
     let data: unknown = [];
     if (kind === "bootstrap") data = { mode: "local", source: "local-d1", readOnly: false, needsOnboarding: false, counts: { accounts: 1, contents: 1 }, metrics: null, actions: [] };
+    else if (kind === "accounts" && url.searchParams.has("references")) {
+      const works = rows.contents.filter(r => r.accountId === url.searchParams.get("id"));
+      data = { works, finance: [], reviews: [] };
+    }
     else if (rows[kind]) {
       const id = url.searchParams.get("id"); const index = rows[kind].findIndex((row) => row.id === id);
       if (request.method() === "POST") { data = { ...request.postDataJSON(), id: `${kind}-${rows[kind].length}` }; rows[kind].push(data as Row); }
@@ -58,9 +62,47 @@ test("account details edit and explicit delete cancellation", async ({ page }) =
   await expect(page.getByRole("status")).toContainText("保存成功");
   await page.getByRole("button", { name: /查看账号 修改账号/ }).click();
   await page.getByRole("button", { name: "删除记录", exact: true }).click();
-  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toContainText("原始内容");
+  await expect(page.getByRole("button",{name:"确认删除"})).toHaveCount(0);
   await page.getByRole("button", { name: "取消删除", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "账号名称", exact: true })).toHaveValue("修改账号");
+});
+test("account deletion previews transfer before any write", async ({page}) => {
+  const patches: unknown[] = [];
+  await page.route("**/api/accounts*", route => {
+    const request = route.request();
+    if (request.method() === "PATCH") {
+      patches.push(request.postDataJSON());
+      return route.fulfill({json:{data:{works:1,finance:0,reviews:0,token:"preview"}}});
+    }
+    if (request.url().endsWith("/accounts")) return route.fulfill({json:{data:[
+      {id:"a1",platform:"xiaohongshu",name:"测试账号",status:"paused"},
+      {id:"a2",platform:"wechat",name:"接收账号",status:"active"}
+    ]}});
+    return route.fallback();
+  });
+  await page.reload();
+  await page.getByRole("button",{name:/查看账号 测试账号/}).click();
+  await page.getByRole("button",{name:"删除记录"}).click();
+  await page.getByLabel("全部转移到").selectOption("a2");
+  await page.getByRole("button",{name:"预览转移"}).click();
+  await expect(page.getByRole("button",{name:"备份并确认合并"})).toBeVisible();
+  expect(patches).toEqual([{mergeInto:"a2",preview:true}]);
+});
+
+test("account deletion requires successful empty check", async ({page}) => {
+  let failed = true;
+  await page.route("**/api/accounts*references=1", route => failed
+    ? route.fulfill({status:503,json:{data:{message:"读取失败"}}})
+    : route.fulfill({json:{data:{works:[],finance:[],reviews:[]}}}));
+  await page.getByRole("button",{name:/查看账号 测试账号/}).click();
+  await page.getByRole("button",{name:"删除记录"}).click();
+  await expect(page.getByRole("alert")).toContainText("读取失败");
+  await expect(page.getByRole("button",{name:"确认删除"})).toHaveCount(0);
+  failed = false;
+  await page.getByRole("button",{name:"重新检查"}).click();
+  await page.getByRole("button",{name:"确认删除"}).click();
+  await expect(page.getByRole("status")).toContainText("删除成功");
 });
 test("content details retain schedule and open in calendar", async ({ page }) => {
   await navigate(page, "内容库");
