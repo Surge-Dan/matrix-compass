@@ -1,5 +1,6 @@
 import type { BootstrapData } from "../../lib/application/get-bootstrap";
 import {
+  BrandMark,
   DesktopSidebar,
   OPERATIONS_NAVIGATION,
   type OperationsPage,
@@ -7,7 +8,10 @@ import {
 import { MobileNav } from "../navigation/mobile-nav";
 import { DemoModeBanner } from "../onboarding/demo-mode-banner";
 import { EmptyState } from "../onboarding/empty-state";
-import { OperationsModule } from "../modules/operations-modules";
+import { WorkflowsModule } from "../modules/workflows-module";
+import { ThemeToggle } from "../theme/theme-toggle";
+import type { ColorTheme } from "../../lib/color-theme";
+import { LocalDashboard } from "./local-dashboard";
 
 function formatMoney(minor: number) {
   return new Intl.NumberFormat("zh-CN", {
@@ -98,38 +102,12 @@ function DemoOverview({ data }: { data: BootstrapData }) {
   );
 }
 
-function LocalOverview({ data }: { data: BootstrapData }) {
-  return (
-    <section className="operations-overview" aria-labelledby="operations-overview-title">
-      <OverviewToolbar isDemo={false} />
-      <div className="operations-hero">
-        <p className="operations-eyebrow">本地经营库</p>
-        <h1 id="operations-overview-title">先把真实记录整理清楚。</h1>
-        <p>只展示当前本地库能够证明的经营事实。</p>
-        <ContentCompass direction="待观察" evidence="导入表现快照后，系统才能给出内容方向" />
-      </div>
-      <div className="operations-metrics" aria-label="本地经营记录概况">
-        <article><span>账号记录</span><strong>{data.counts.accounts}</strong><small>{data.counts.accounts} 个账号</small></article>
-        <article><span>内容记录</span><strong>{data.counts.contents}</strong><small>{data.counts.contents} 条内容</small></article>
-        <article><span>收入指标</span><strong>无法计算</strong><small>尚未接入收入流水</small></article>
-        <article><span>经营趋势</span><strong>待观察</strong><small>需要可追溯指标快照</small></article>
-      </div>
-      <section className="overview-analysis-grid">
-        <PerformanceTrajectory isDemo={false} />
-        <section className="operations-placeholder-panel">
-          <div><strong>没有证据的数字不会出现在这里</strong><span>完成收入与指标导入后，再按来源、时间范围和样本量计算。</span></div>
-        </section>
-      </section>
-    </section>
-  );
-}
-
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function PendingModule({ page }: { page: OperationsPage }) {
   const label = OPERATIONS_NAVIGATION.find((item) => item.id === page)?.label ?? "经营模块";
   return (
     <section className="operations-module-pending">
-      <p className="operations-eyebrow">REAL DATA WORKFLOW</p>
+      <p className="operations-eyebrow">创作经营工作流</p>
       <h1>{label}</h1>
       <p>导航结构已经切换；该工作流将在对应里程碑接入真实数据。</p>
     </section>
@@ -139,39 +117,44 @@ function PendingModule({ page }: { page: OperationsPage }) {
 export function OperationsView({
   data,
   activePage = "overview",
+  theme = "light",
+  onToggleTheme = () => undefined,
   notice,
   onNavigate = () => undefined,
   onAction = () => undefined,
 }: {
   data: BootstrapData;
   activePage?: OperationsPage;
+  theme?: ColorTheme;
+  onToggleTheme?(): void;
   notice?: string | null;
   onNavigate?(page: OperationsPage): void;
   onAction?(action: BootstrapData["actions"][number]): void;
 }) {
   return (
     <div className="operations-app">
-      <a className="skip-link" href="#operations-content">跳到主要内容</a>
-      <DesktopSidebar activePage={activePage} onNavigate={onNavigate} />
+      <a className="skip-link" href="#operations-content" onClick={(event) => { event.preventDefault(); document.getElementById("operations-content")?.focus(); }}>跳到主要内容</a>
+      <DesktopSidebar activePage={activePage} onNavigate={onNavigate} theme={theme} onToggleTheme={onToggleTheme} />
       <section className="operations-workspace">
         <header className="operations-topbar">
-          <div className="operations-mobile-brand"><span>矩</span><strong>矩阵罗盘</strong></div>
-          <div><span>矩阵罗盘</span><i>/</i><strong>{OPERATIONS_NAVIGATION.find((item) => item.id === activePage)?.label}</strong></div>
+          <div className="operations-mobile-brand"><BrandMark /><strong>Daniel的创作基地</strong></div>
+          <div><button type="button" className="text-button" onClick={() => onNavigate("overview")}>Daniel的创作基地</button><i>/</i><strong>{OPERATIONS_NAVIGATION.find((item) => item.id === activePage)?.label}</strong></div>
           <span className={data.mode === "demo" ? "operations-source is-demo" : "operations-source"}>
             {data.mode === "demo" ? "演示数据" : "本地真实数据"}
           </span>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} className="mobile-theme-toggle" />
         </header>
         {data.mode === "demo" ? <DemoModeBanner /> : null}
         {notice ? <div className="operations-notice" role="status">{notice}</div> : null}
-        <main id="operations-content" className="operations-content">
+        <main id="operations-content" tabIndex={-1} className="operations-content">
           {activePage !== "overview" ? (
-            <OperationsModule page={activePage} />
+            <WorkflowsModule page={activePage} onNavigate={onNavigate} />
           ) : data.needsOnboarding ? (
             <EmptyState actions={data.actions} onAction={onAction} />
           ) : data.mode === "demo" ? (
             <DemoOverview data={data} />
           ) : (
-            <LocalOverview data={data} />
+            <LocalDashboard onNavigate={onNavigate} />
           )}
         </main>
       </section>

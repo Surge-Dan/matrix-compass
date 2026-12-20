@@ -28,7 +28,7 @@ const context = { waitUntil() {}, passThroughOnException() {} };
 const requestBuiltWorker = (path) => worker.default.fetch(new Request(`https://matrix-compass.test${path}`), environment, context);
 
 const home = await requestBuiltWorker("/");
-if (home.status !== 200 || !(await home.text()).includes("矩阵罗盘")) {
+if (home.status !== 200 || !(await home.text()).includes("Daniel的创作基地")) {
   throw new Error("Built Worker homepage smoke test failed");
 }
 

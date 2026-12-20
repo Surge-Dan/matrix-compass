@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 import { createReviewRepository } from "../../lib/repositories/reviews";
 import { createTestDatabase, migrateToV2, readMigration } from "../helpers/d1";
 import { applyVersionedMigrationSql } from "../../db/migrate";
+import type { DatabaseClient } from "../../lib/repositories/database";
 
 describe("review repository", () => {
+  it("explains a missing review target in Chinese before touching storage", async () => {
+    const repo = createReviewRepository({} as DatabaseClient);
+    await expect(repo.insert({ id: "invalid", accountId: null, contentId: null, title: "测试复盘", highlight: null, problem: null, hypothesis: null, nextAction: null, evidence: null, status: "open", reviewedAt: null, createdAt: "2026-10-08T00:00:00.000Z", updatedAt: "2026-10-08T00:00:00.000Z" })).rejects.toThrow("请选择复盘关联的账号或内容。");
+  });
+
   it("stores actionable review notes and lists open work", async () => {
     const { miniflare, database } = await createTestDatabase();
     await migrateToV2(database);

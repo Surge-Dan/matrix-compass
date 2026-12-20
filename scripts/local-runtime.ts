@@ -86,7 +86,7 @@ async function main() {
   process.stdout.write(`Matrix Compass 本地模式：${runtime.host}:3000\n数据目录：${paths.root}\n`);
   await run(
     process.execPath,
-    [viteEntry, "--host", runtime.host, "--port", "3000"],
+    [viteEntry, "--host", runtime.host, "--port", "3000", "--strictPort"],
     environment,
   );
 }

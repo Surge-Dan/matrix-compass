@@ -67,9 +67,12 @@ export default defineConfig(async () => {
     server: {
       host: runtime.host,
       allowedHosts: ["terminal.local"],
-      ...(isCodexSeatbeltSandbox
-        ? { watch: { useFsEvents: false, usePolling: true } }
-        : {}),
+      watch: {
+        // Downloads and trace HTML can be temporarily locked on Windows.
+        // They are generated artifacts, never application source dependencies.
+        ignored: ["**/outputs/**", "**/test-results/**", "**/playwright-report/**", "**/.superpowers/**", "**/.sites-runtime/**", "**/.wrangler/**", "**/.stryker-tmp/**", "**/coverage/**"],
+        ...(isCodexSeatbeltSandbox ? { useFsEvents: false, usePolling: true } : {}),
+      },
     },
     plugins: [
       vinext(),

@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { existsSync } from "node:fs";
 
 const port = 4173;
+const externalServer = process.env.MATRIX_COMPASS_E2E_URL;
 const systemChrome = process.platform === "win32" && existsSync("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
 const browserRuntime = systemChrome ? { browserName: "chromium" as const, channel: "chrome" } : { browserName: "chromium" as const };
 
@@ -16,7 +17,7 @@ export default defineConfig({
   reporter: [["line"]],
   snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{arg}-{projectName}{ext}",
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    baseURL: externalServer ?? `http://127.0.0.1:${port}`,
     colorScheme: "light",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
@@ -28,7 +29,7 @@ export default defineConfig({
     { name: "mobile-390", use: { ...devices["iPhone 13"], ...browserRuntime, viewport: { width: 390, height: 844 } } },
     { name: "mobile-320", use: { ...devices["iPhone SE"], ...browserRuntime, viewport: { width: 320, height: 568 } } },
   ],
-  webServer: {
+  webServer: externalServer ? undefined : {
     command: `"${process.execPath}" node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${port}`,
     env: { MATRIX_COMPASS_MODE: "demo", MATRIX_COMPASS_LAN: "false" },
     url: `http://127.0.0.1:${port}`,

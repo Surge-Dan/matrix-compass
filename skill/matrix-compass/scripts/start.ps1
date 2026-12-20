@@ -24,7 +24,7 @@ try {
   )
   $missingDependencies = @($dependencyMarkers | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
   if ($missingDependencies.Count -gt 0) {
-    Write-Output "检测到依赖未安装或不完整，正在使用已选择的 Node.js 安装锁定依赖..."
+    Write-Output "Dependencies are missing or incomplete. Installing locked dependencies with the selected Node.js runtime..."
     Invoke-MatrixCompassNpm -Runtime $runtime -Arguments @("ci")
     if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed. Run the Skill with the bundled Node.js runtime and try again." }
   }

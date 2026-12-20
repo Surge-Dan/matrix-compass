@@ -96,6 +96,17 @@ export async function dumpLocalDatabase(stateRoot: string) {
       if (rows.length === 0) continue;
       const columns = Object.keys(rows[0]).map((column) => `"${column.replaceAll('"', '""')}"`);
       for (const row of rows) {
+        // Embedded JSON snapshots exceed the local D1 SQL statement limit.
+        // Split by Unicode code point so a surrogate pair never crosses chunks.
+        const largeField = table.name === "backup_records" ? "payload" : table.name === "import_batches" ? "error_summary" : null;
+        const largeValue = largeField && row[largeField];
+        if (largeField && typeof largeValue === "string" && Buffer.byteLength(largeValue) > 40000) {
+          const parts = largeValue.match(/[\s\S]{1,10000}/gu)!;
+          const values = Object.entries(row).map(([k,v]) => sqlValue(k === largeField ? "" : v));
+          chunks.push(`INSERT INTO "${table.name}" (${columns.join(", ")}) VALUES (${values.join(", ")});`);
+          for (const part of parts) chunks.push(`UPDATE "${table.name}" SET "${largeField}"="${largeField}" || ${sqlValue(part)} WHERE id=${sqlValue(row.id)};`);
+          continue;
+        }
         chunks.push(
           `INSERT INTO "${table.name.replaceAll('"', '""')}" (${columns.join(", ")}) VALUES (${columns.map((column) => sqlValue(row[column.slice(1, -1).replaceAll('""', '"')])).join(", ")});`,
         );

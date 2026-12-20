@@ -11,6 +11,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import type { BackupManifest } from "../../lib/backup/manifest";
+import { MATRIX_COMPASS_SCHEMA_VERSION } from "../../lib/runtime/version";
 
 const executeFile = promisify(execFile);
 const repositoryRoot = path.resolve(".");
@@ -81,7 +82,7 @@ describe("local operations CLI", () => {
         expect(migrationManifest.recordCounts).toEqual({ accounts: 0, contents: 0 });
         await expect(
           runNode(["--import", "tsx", "scripts/check-local.ts"], environment),
-        ).resolves.toMatchObject({ stdout: expect.stringContaining("schema v4") });
+        ).resolves.toMatchObject({ stdout: expect.stringContaining(`schema v${MATRIX_COMPASS_SCHEMA_VERSION}`) });
         await runNode(
           [
             "node_modules/wrangler/bin/wrangler.js",

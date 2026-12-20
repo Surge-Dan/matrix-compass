@@ -1,5 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { parseCsvRows } from "./parser";
+import { IMPORT_DATE_HEADERS, normalizeImportDate } from "./dates";
 
 function u16(bytes: Uint8Array, offset: number) {
   return bytes[offset] | (bytes[offset + 1] << 8);
@@ -72,7 +73,12 @@ function parseXlsx(bytes: Uint8Array) {
     rows.push(Object.fromEntries(cells.map((value, index) => [String(index), value ?? ""])));
   }
   const headers = rows.shift() ?? {};
-  return rows.map((row) => Object.fromEntries(Object.keys(headers).map((index) => [headers[index], row[index] ?? ""])));
+  const date1904 = /<workbookPr\b[^>]*\bdate1904=["'](?:1|true)["']/.test(text(entries.get("xl/workbook.xml") ?? new Uint8Array()));
+  return rows.map((row) => Object.fromEntries(Object.keys(headers).map((index) => {
+    const header = headers[index].replace(/^\uFEFF/, "").trim();
+    const value = row[index] ?? "";
+    return [header, IMPORT_DATE_HEADERS.has(header) && /^\d+(?:\.\d+)?$/.test(value) ? normalizeImportDate(value, date1904) ?? "" : value];
+  })));
 }
 
 export async function readImportFile(file: File) {

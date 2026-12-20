@@ -22,7 +22,7 @@ test("real-data empty state exposes the three approved onboarding actions", asyn
     }),
   );
 
-  for (const label of ["连接飞书", "导入 Excel / CSV", "手动创建第一条记录"]) {
+  for (const label of ["迁移飞书记录", "导入 Excel / CSV", "手动创建第一条记录"]) {
     assert.match(html, new RegExp(label.replace("/", "\\/")));
   }
   assert.doesNotMatch(html, /486,392|演示数据已同步/);
@@ -48,10 +48,10 @@ test("new navigation contains the confirmed operations modules", async () => {
 
   for (const label of [
     "经营总览",
-    "内容日历",
-    "内容库",
+    "发布排期",
+    "发布记录",
     "收入管理",
-    "账号资产",
+    "账号与选题",
     "复盘实验",
     "数据导入与同步",
     "备份与安全",
@@ -80,7 +80,7 @@ test("backup and security page makes local recovery boundaries visible", async (
     }),
   );
 
-  for (const label of ["备份与安全", "本地数据目录", "恢复预演", "导入、升级和恢复前都会创建备份"]) {
+  for (const label of ["备份与安全", "创建备份", "校验与合并恢复", "不覆盖你的新修改"]) {
     assert.match(html, new RegExp(label));
   }
 });
@@ -127,7 +127,7 @@ test("import workflow explains field mapping and official platform boundaries in
     }),
   );
 
-  for (const label of ["先选数据来源", "字段对应", "微信公众号", "小红书", "抖音", "仅使用官方授权或你主动导出的文件"]) {
+  for (const label of ["只导入一类记录", "第一行填写列名", "微信公众号", "小红书", "抖音", "仅使用官方授权或你主动导出的文件"]) {
     assert.match(html, new RegExp(label));
   }
 });
@@ -149,9 +149,7 @@ test("non-empty local data never fabricates financial metrics", async () => {
       },
     }),
   );
-  assert.match(html, /2 个账号/);
-  assert.match(html, /9 条内容/);
-  assert.match(html, /无法计算/);
+  assert.match(html, /正在汇总本地记录/);
   assert.doesNotMatch(html, /¥0|90\.9%|演示口径|需要跟进/);
 });
 
@@ -178,7 +176,7 @@ test("overview prioritizes content direction, sync, backup, and performance traj
   }
 });
 
-test("overview controls are explicitly unavailable until matching local data exists", async () => {
+test("local overview loads real aggregates instead of rendering permanently disabled controls", async () => {
   const { OperationsView } = await import(
     `../components/app/operations-view.tsx?test=${Date.now()}-${Math.random()}`
   );
@@ -196,9 +194,8 @@ test("overview controls are explicitly unavailable until matching local data exi
     }),
   );
 
-  assert.match(html, /<button(?=[^>]*disabled="")(?=[^>]*title="导入指标快照后可筛选")/);
-  assert.match(html, /<button(?=[^>]*disabled="")(?=[^>]*title="连接平台后可同步")/);
-  assert.match(html, /<button(?=[^>]*disabled="")(?=[^>]*title="导入指标快照后可查看依据")/);
+  assert.match(html, /正在汇总本地记录/);
+  assert.doesNotMatch(html, /导入指标快照后可筛选|连接平台后可同步|导入指标快照后可查看依据/);
 });
 
 test("operations shell defines adaptive compass tokens and responsive overview layout", async () => {
@@ -206,7 +203,7 @@ test("operations shell defines adaptive compass tokens and responsive overview l
   for (const token of ["--compass-blue", "--app-surface", "--app-border"]) {
     assert.match(css, new RegExp(token));
   }
-  assert.match(css, /@media\s*\(prefers-color-scheme:\s*dark\)/);
+  assert.match(css, /:root\[data-theme="dark"\]/);
   assert.match(css, /\.overview-toolbar/);
   assert.match(css, /\.content-compass/);
   assert.match(css, /\.overview-analysis-grid/);
@@ -215,4 +212,37 @@ test("operations shell defines adaptive compass tokens and responsive overview l
   assert.match(css, /\.import-workflow/);
   assert.match(css, /\.connection-guide-grid/);
   assert.match(css, /@media\s*\(max-width:\s*767px\)[\s\S]*\.overview-analysis-grid/);
+});
+
+test("creator base branding and review workspace use Chinese-first interaction copy", async () => {
+  const { OperationsView } = await import(
+    `../components/app/operations-view.tsx?test=${Date.now()}-${Math.random()}`
+  );
+  const html = renderToStaticMarkup(
+    React.createElement(OperationsView, {
+      data: {
+        mode: "local",
+        source: "local-d1",
+        readOnly: false,
+        needsOnboarding: false,
+        counts: { accounts: 0, contents: 0 },
+        metrics: null,
+        actions: [],
+      },
+      activePage: "reviews",
+    }),
+  );
+
+  for (const label of ["Daniel的创作基地", "自媒体运营管理平台", "内容复盘", "新增复盘", "增长实验", "新增实验", "搜索复盘", "搜索实验"]) {
+    assert.match(html, new RegExp(label));
+  }
+  assert.doesNotMatch(html, /矩阵罗盘|Select account|Review title|Add review|Experiment registry|Add experiment|No review yet|No experiment yet/);
+});
+
+test("request error messages preserve safe Chinese details and provide a local recovery fallback", async () => {
+  const { getRequestErrorMessage } = await import(
+    `../components/modules/operations-modules.tsx?test=${Date.now()}-${Math.random()}`
+  );
+  assert.equal(getRequestErrorMessage({ data: { message: "请先选择账号。" } }), "请先选择账号。");
+  assert.equal(getRequestErrorMessage(null), "暂时无法读取数据，请刷新页面或检查本地服务。");
 });

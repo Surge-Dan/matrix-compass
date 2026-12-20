@@ -229,6 +229,12 @@ test("the release quality gate includes the Skill runtime regression suite", asy
   assert.match(packageJson.scripts["test:quality"], /npm run test:skill/);
 });
 
+test("the local runtime refuses an occupied fixed port instead of silently changing the access URL", async () => {
+  const source = await readFile(path.join(repositoryRoot, "scripts", "local-runtime.ts"), "utf8");
+
+  assert.match(source, /"--port",\s*"3000",\s*"--strictPort"/);
+});
+
 test("autostart can install and remove a per-user login launcher without admin access", async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), "matrix-compass-autostart-"));
   t.after(() => rm(root, { recursive: true, force: true }));

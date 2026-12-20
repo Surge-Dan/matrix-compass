@@ -124,13 +124,13 @@ test("responsive CSS supports phone layouts without the former fixed minimum wid
   assert.match(css, /overflow-x:\s*hidden/);
 });
 
-test("root metadata identifies the Chinese Matrix Compass product", async () => {
+test("root metadata identifies Daniel's Chinese creator workspace", async () => {
   const layout = await readFile(layoutUrl, "utf8");
-  assert.match(layout, /const title = "矩阵罗盘｜创作者经营实验室"/);
+  assert.match(layout, /const title = "Daniel的创作基地｜自媒体运营管理平台"/);
   assert.match(layout, /const description = "本地优先的内容、日程、收入与经营复盘工作台。"/);
   assert.match(layout, /openGraph:/);
   assert.match(layout, /\/og\.png/);
-  assert.match(layout, /<html lang="zh-CN">/);
+  assert.match(layout, /<html lang="zh-CN"(?:\s+suppressHydrationWarning)?>/);
 });
 
 test("production build and artifact validation are cross-platform", async () => {

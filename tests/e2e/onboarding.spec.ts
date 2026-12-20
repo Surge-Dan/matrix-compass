@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 test("local empty state never presents demo metrics as real data", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "先接入你的真实经营数据" })).toBeVisible();
   await expect(page.getByText("本地真实数据", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /连接飞书/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /迁移飞书记录/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /导入 Excel \/ CSV/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /手动创建第一条记录/ })).toBeVisible();
   await expect(page.getByText("486,392", { exact: true })).toHaveCount(0);
@@ -45,11 +45,11 @@ test("every onboarding choice opens the corresponding real workflow", async ({ p
 
   await page.getByRole("button", { name: "经营总览" }).click();
   await page.getByRole("button", { name: /手动创建第一条记录/ }).click();
-  await expect(page.getByRole("heading", { name: "账号资产" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "添加账号" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "账号与选题" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "新增账号" })).toBeVisible();
 
   await page.getByRole("button", { name: "经营总览" }).click();
-  await page.getByRole("button", { name: /连接飞书/ }).click();
+  await page.getByRole("button", { name: /迁移飞书记录/ }).click();
   await expect(page.getByRole("heading", { name: "数据导入与同步" })).toBeVisible();
   await expect(page.getByText(/飞书连接器暂未启用/)).toBeVisible();
 });
