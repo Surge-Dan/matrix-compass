@@ -66,7 +66,11 @@ it.each(["content", "finance", "account"])("refuses edited legacy %s records wit
     const first = await planReconciliation(database, [raw], "s.xlsx"); await database.batch(first.statements);
     await database.prepare("DELETE FROM imported_row_keys").run();
     if (kind === "content") await database.prepare("UPDATE contents SET title='手工改名'").run();
-    else if (kind === "account") await database.prepare("UPDATE accounts SET name='本人重新命名'").run();
+    else if (kind === "account") {
+      await database.prepare("UPDATE accounts SET name='本人重新命名'").run();
+      // Simulate a pre-v7 rename with no verified alias.
+      await database.prepare("DELETE FROM account_aliases").run();
+    }
     else await database.prepare("UPDATE finance_entries SET amount_minor=2000,settled_amount_minor=2000").run();
     const plan = await planReconciliation(database, [raw], "s.xlsx");
     expect(plan.receipt.conflicts.length).toBeGreaterThan(0); expect(plan.statements).toEqual([]);
@@ -103,4 +107,17 @@ it("reconciles a workbook incrementally, links its income and preserves reviews 
     await database.batch(repeat.statements);
     expect(await database.prepare("SELECT evidence FROM reviews").first()).toEqual({ evidence: "本人修改" });
   } finally { dispose(); }
+});
+
+it("matches both historical and current names after platform correction",async()=>{
+  const {database,dispose}=createSqliteDatabase();
+  try {
+    const raw={平台:"公众号",账号:"旧名字",内容主题:"作品",发布时间:"2026-10-18",发布序号:"1",收入金额:"10",结算状态:"已结算"};
+    await database.batch((await planReconciliation(database,[raw],"a.csv")).statements);
+    await database.prepare("UPDATE accounts SET platform='douyin',name='新名字'").run();
+    for(const row of [raw,{...raw,平台:"抖音",账号:"新名字"}]){
+      const plan=await planReconciliation(database,[row],"b.csv");
+      expect(plan.receipt).toMatchObject({newContents:0,newFinance:0,matchedContents:1,matchedFinance:1,conflicts:[]});
+    }
+  } finally {dispose();}
 });

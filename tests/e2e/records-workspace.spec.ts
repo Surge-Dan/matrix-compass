@@ -213,3 +213,17 @@ test("inline saves persist and income opens on the right work",async({page})=>{
   await expect(page.getByLabel("关联作品",{exact:true})).toHaveValue("c1");
   await expect(page.getByLabel("关联账号",{exact:true})).toHaveValue("a1");
 });
+
+test("停用不删除历史，恢复后重新出现在新增作品选项",async({page})=>{
+  await page.getByRole("button",{name:"停用",exact:true}).click();
+  await expect(page.getByRole("button",{name:"恢复",exact:true})).toBeVisible();
+  await navigate(page,"内容库");
+  await page.getByRole("button",{name:"新增内容",exact:true}).click();
+  await expect(page.getByLabel("关联账号",{exact:true}).locator("option[value=a1]")).toHaveCount(0);
+  await page.getByRole("button",{name:"关闭详情"}).click();
+  await navigate(page,"账号资产");
+  await page.getByRole("button",{name:"恢复",exact:true}).click();
+  await expect(page.getByRole("button",{name:"停用",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"编辑",exact:true}).click();
+  await expect(page.getByLabel("账号名称",{exact:true})).toHaveValue("测试账号");
+});

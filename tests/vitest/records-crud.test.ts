@@ -217,3 +217,24 @@ describe("business CRUD safety and preservation", () => {
     const response = await data(await call("finance", "GET")); expect(response.summary).toMatchObject({ currency: "CNY", excludedCurrencies: ["USD"] });
   });
 });
+
+it("previews, backs up, moves linked records and rejects stale merges", async ()=>{
+  const a=await account(), b=await account(), c=await content(a.id);
+  const f=await finance(a.id,{contentId:c.id,settlementStatus:"partial",settledAmountMinor:2000});
+  const review=await data(await call("reviews","POST",{accountId:a.id,contentId:c.id,title:"测试复盘"}));
+  const patch=async (body:object)=>data(await call("accounts","PATCH",body,a.id));
+  const platform=await patch({platform:"douyin",preview:true});
+  expect(platform).toMatchObject({works:1,finance:1,reviews:1});
+  expect(await patch({platform:"douyin",token:platform.token})).toMatchObject({changed:true});
+  const merge={mergeInto:b.id,preview:true};
+  const old=await patch(merge);
+  await finance(a.id);
+  expect(await patch({mergeInto:b.id,token:old.token})).toMatchObject({code:"ACCOUNTS_INVALID"});
+  const fresh=await patch(merge);
+  expect(fresh).toMatchObject({works:1,finance:2,reviews:1});
+  expect(await patch({mergeInto:b.id,token:fresh.token})).toMatchObject({id:b.id,changed:true});
+  expect(await database.prepare("SELECT account_id,content_id,amount_minor,settled_amount_minor FROM finance_entries WHERE id=?").bind(f.id).first()).toEqual({account_id:b.id,content_id:c.id,amount_minor:10000,settled_amount_minor:2000});
+  expect(await database.prepare("SELECT account_id,content_id FROM reviews WHERE id=?").bind(review.id).first()).toEqual({account_id:b.id,content_id:c.id});
+  expect(await database.prepare("SELECT COUNT(*) n FROM account_aliases WHERE account_id=?").bind(b.id).first()).toEqual({n:2});
+  expect(await database.prepare("SELECT COUNT(*) n FROM backup_records").first()).toEqual({n:2});
+});

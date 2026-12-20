@@ -98,12 +98,13 @@ it("roundtrips schema6 ledger and accepts a schema5 file with empty ledger", asy
   try {
     await commitImport(source.database, contents(row("A", "id1")), "file", null, "source");
     const { backup } = await createPortableBackup(source.database);
-    expect(backup.schemaVersion).toBe(6);
+    expect(backup.schemaVersion).toBe(7);
     expect(backup.tables.imported_row_keys).toHaveLength(1);
     await restorePortableBackup(destination.database, backup);
     expect(await commitImport(destination.database, contents(row("A", "id1")), "file", null, "reordered")).toMatchObject({ successRows: 0, duplicateRows: 1 });
     const legacy = structuredClone(backup);
     legacy.schemaVersion = 5;
+    delete legacy.tables.account_aliases;
     delete legacy.tables.imported_row_keys;
     expect(await previewPortableBackup(destination.database, await resign(legacy))).toMatchObject({ canRestore: true, counts: { imported_row_keys: 0 } });
   } finally { source.dispose(); destination.dispose(); }

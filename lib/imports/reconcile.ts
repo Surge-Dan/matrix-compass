@@ -1,3 +1,4 @@
+import {accountHistory,importIdentities} from "./account-history";
 import type { DatabaseClient, DatabaseStatement } from "../repositories/database";
 import { mapImportRows } from "./parser";
 import { rowFingerprint } from "./service";
@@ -32,10 +33,11 @@ export async function planReconciliation(database: DatabaseClient, rows: Row[], 
   const imported = (row: Stored) => row.source === "file" || importedBatches.has(row.import_batch_id);
   const usedContents = new Set<string>(); const usedFinance = new Set<string>(); const seenSource = new Set<string>();
   const issue = (row: Row, message: string) => ({ sourceId: sourceId(row), message });
+  const history=await accountHistory(database);
   async function identity(target: string, mapped: Record<string, unknown>) {
-    const fingerprint = await rowFingerprint(mapped);
-    const rowKey = await sha256Hex(JSON.stringify([mapped.platform, mapped.accountName, mapped.sourceRowId ? ["id", mapped.sourceRowId] : ["row", fingerprint, 1]]));
-    return { fingerprint, rowKey, previous: keys.get(`${target}:${rowKey}`) };
+    const variants=await importIdentities(mapped,history(mapped.platform,mapped.accountName),1,rowFingerprint);
+    const matched=variants.find(v=>keys.has(target+":"+v.rowKey)) ?? variants[0];
+    return {...matched,previous:keys.get(target+":"+matched.rowKey)};
   }
   function register(target: string, id: string, key: { rowKey: string; fingerprint: string; previous?: Stored }) {
     if (key.previous) return;
@@ -53,13 +55,14 @@ export async function planReconciliation(database: DatabaseClient, rows: Row[], 
     const mappedContent = mapImportRows([raw], "contents");
     const row = mappedContent.valid[0];
     if (!row) { receipt.conflicts.push(issue(raw, mappedContent.errors[0]?.message || "作品无法解析")); continue; }
-    const scope = JSON.stringify([row.platform, row.accountName, sourceId(raw) || title]);
+    const canonical=history(row.platform,row.accountName)[0];
+    const scope = JSON.stringify([canonical.platform, canonical.name, sourceId(raw) || title]);
     if (seenSource.has(scope)) { receipt.conflicts.push(issue(raw, "原表业务编号重复，请先确认是否同一作品。")); continue; }
     seenSource.add(scope);
     if (row.accountName === UNASSIGNED_ACCOUNT_NAME) receipt.externalContents++;
     const key = await identity("contents", row);
     if (key.previous && key.previous.fingerprint !== key.fingerprint) { receipt.conflicts.push(issue(raw, "作品源编号已存在但字段不同，未覆盖已有编辑。")); continue; }
-    let account = accountRows.results.find((item) => item.platform === row.platform && item.name === row.accountName);
+    let account = accountRows.results.find((item) => item.platform === canonical.platform && item.name === canonical.name);
     if (!account) {
       account = { id: crypto.randomUUID(), platform: String(row.platform), name: String(row.accountName) };
       accountRows.results.push(account);

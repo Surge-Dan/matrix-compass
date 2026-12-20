@@ -1,3 +1,4 @@
+import {accountHistory,importIdentities} from "./account-history";
 import { validateAccountInput } from "../domain/account";
 import { validateContentInput } from "../domain/content";
 import { validateFinanceInput } from "../domain/finance";
@@ -53,15 +54,19 @@ export async function commitImport(database: DatabaseClient, preview: ReturnType
   const adopted: { rowKey: string; fingerprint: string; id: string; batchId: string | null }[] = [];
   const pending: { row: Record<string, unknown>; rowKey: string; fingerprint: string }[] = [];
   let duplicateRows = 0; let conflictRows = 0;
-  for (const row of preview.valid) {
+  const history=await accountHistory(database);
+  for (const original of preview.valid) {
+    const names=history(original.platform,preview.target==="accounts"?original.name:original.accountName);
+    const {platform,name}=names[0];
+    const row=preview.target==="accounts"?{...original,platform,name}:{...original,platform,accountName:name,accountId:platform+":"+name};
     const fingerprint = await rowFingerprint(row);
     const ordinal = (occurrences.get(fingerprint) ?? 0) + 1;
     occurrences.set(fingerprint, ordinal);
-    const scope = [row.platform, preview.target === "accounts" ? row.name : row.accountName];
-    const rowKey = await sha256Hex(JSON.stringify([...scope, row.sourceRowId ? ["id", row.sourceRowId] : ["row", fingerprint, ordinal]]));
-    const previous = inputHash ? identities.get(rowKey) : undefined;
-    if (previous !== undefined) {
-      if (previous === fingerprint) duplicateRows += 1;
+    const variants=await importIdentities(row,names,ordinal,rowFingerprint);
+    const rowKey=variants[0].rowKey;
+    const previous=inputHash?variants.find(v=>identities.has(v.rowKey)):undefined;
+    if (previous) {
+      if (identities.get(previous.rowKey) === previous.fingerprint) duplicateRows += 1;
       else conflictRows += 1;
       continue;
     }

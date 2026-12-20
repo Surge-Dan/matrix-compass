@@ -41,6 +41,12 @@ test("工作台八页只读巡检", async ({page}) => {
       await expect(select).toBeVisible();
       console.log("picker",await select.evaluate(el=>getComputedStyle(el).appearance));
     }
+    if(id==="accounts"){
+      const edit=page.getByRole("button",{name:"编辑",exact:true}).first();
+      await edit.click();
+      await expect(page.getByLabel("账号操作")).toBeVisible();
+      await page.getByRole("button",{name:"关闭详情"}).click();
+    }
     if(id==="sources"){
       await expect(page.getByLabel("整表对账文件")).toBeVisible();
       await expect(page.getByLabel("CSV 内容")).toHaveValue("");

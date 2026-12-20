@@ -76,3 +76,9 @@
   select option:is(:hover,:focus-visible) { background:var(--studio-pine-deep); color:var(--studio-on-accent); }
 }
 .cw-workspace :is(input,select):focus-visible,.cw-dialog :is(input,select):focus-visible { outline-offset:-1px; outline-width:1px; }
+
+.lg-scroll .account-actions { white-space:nowrap; min-width:112px; position:sticky; right:0; background:var(--studio-surface); border-left:1px solid var(--edge); }
+.lg-scroll th.account-actions { background:var(--tint); }
+.account-merge { display:grid; gap:7px; margin-bottom:18px; }
+.cw-dialog .cw-fields[hidden] { display:none; }
+@media(max-width:600px){.lg-scroll .account-actions { position:static; }}

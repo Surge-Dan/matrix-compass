@@ -1,5 +1,6 @@
 "use client";
 
+import { UNASSIGNED_ACCOUNT_NAME } from "../../lib/imports/attribution";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Ledger, QuickEntry, MonthGrid } from "./ledger";
 import { chinaDate } from "../../lib/application/overview";
@@ -50,6 +51,10 @@ function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClo
   const [form, setForm] = useState(() => ({...initialValues(config, row), ...seed}));
   const [busy, setBusy] = useState(false); const lock = useRef(false);
   const [error, setError] = useState(""); const [confirming, setConfirming] = useState(false);
+  const [mergeInto,setMergeInto]=useState("");
+  const [impact,setImpact]=useState<{token:string;works:number;finance:number;reviews:number}|null>(null);
+  const accountEdit=config.endpoint==="accounts" && !!row;
+  const changingOwner=accountEdit && (!!mergeInto || form.platform!==row?.platform);
   const dialog = useRef<HTMLDialogElement>(null); const uid = useId();
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -70,19 +75,38 @@ function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClo
         }
         if (config.finance && !row) payload.currency = "CNY";
       }
+      if(!deleting && changingOwner && row){
+        const change=mergeInto?{mergeInto}:payload;
+        const response=await workspaceApi<NonNullable<typeof impact>>("/api/accounts?id="+encodeURIComponent(row.id),{
+          method:"PATCH",body:JSON.stringify({...change,...(impact?{token:impact.token}:{preview:true})})
+        });
+        if(!impact){setImpact(response);return;}
+        await onSaved(mergeInto?"已备份并合并账号，关联记录已转移。":"已备份并更新平台。");
+        onClose();return;
+      }
       await workspaceApi(`/api/${config.endpoint}${row ? `?id=${encodeURIComponent(row.id)}` : ""}`, { method: deleting ? "DELETE" : row ? "PATCH" : "POST", ...(deleting ? {} : { body: JSON.stringify(payload) }) });
       await onSaved(deleting ? "删除成功。" : "保存成功。");
       onClose();
-    } catch (reason) { setError(errorText(reason)); }
+    } catch (reason) { setImpact(null); setError(errorText(reason)); }
     finally { lock.current = false; setBusy(false); }
   }
   return <dialog ref={dialog} className="cw-dialog" aria-labelledby={`${uid}-heading`} onCancel={(event) => { event.preventDefault(); if (!lock.current) { if (confirming) setConfirming(false); else onClose(); } }}>
     <header className="cw-editor-header"><div><p className="cw-caption">{row ? "查看与编辑" : "创建记录"}</p><h2 id={`${uid}-heading`}>{row ? config.singular + "详情" : "新增" + config.singular}</h2></div><button type="button" aria-label="关闭详情" disabled={busy} onClick={onClose}>关闭</button></header>
     <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
-      <fieldset disabled={busy || confirming || !linksReady} className="cw-fields">
+      {accountEdit && <label className="account-merge">账号操作
+        <select value={mergeInto} disabled={busy||confirming||!!impact} onChange={e=>{setMergeInto(e.target.value);setError("");}}>
+          <option value="">编辑当前账号</option>
+          <optgroup label="合并到已有账号">
+            {accounts.filter(a=>a.id!==row.id && a.name!==UNASSIGNED_ACCOUNT_NAME).map(a=>
+              <option key={a.id} value={a.id}>合并到 · {labelFor(platformChoices,a.platform)} · {String(a.name)}</option>)}
+          </optgroup>
+        </select>
+      </label>}
+      {mergeInto && <p>合并后当前账号将移出列表。保留目标账号的资料和粉丝数，旧表仍可按原名导入。未保存的资料修改不会合并。</p>}
+      <fieldset hidden={!!mergeInto} disabled={busy || confirming || !linksReady || !!mergeInto || !!impact} className="cw-fields">
         {config.fields.map((field) => {
           const id = `${uid}-${field.key}`;
-          const choices: Choices | undefined = field.type === "account" ? accounts.map((a) => [a.id, `${a.name} · ${labelFor(platformChoices, a.platform)}`] as const) : field.type === "content" ? contents.filter((c) => !form.accountId || c.accountId === form.accountId).map((c) => [c.id, String(c.title)] as const) : field.options;
+          const choices: Choices | undefined = field.type === "account" ? accounts.filter(a=>config.endpoint!=="contents" || a.status==="active" || row?.accountId===a.id).map((a) => [a.id, `${a.name} · ${labelFor(platformChoices, a.platform)}`] as const) : field.type === "content" ? contents.filter((c) => !form.accountId || c.accountId === form.accountId).map((c) => [c.id, String(c.title)] as const) : field.options;
           const stale = choices && form[field.key] && !choices.some(([key]) => key === form[field.key]);
           const change = (value: string) => setForm((old) => ({ ...old, [field.key]: value, ...(field.key==="settlementStatus" && value==="settled"?{settledAmountMinor:old.amountMinor}:{}), ...(field.key === "accountId" && "contentId" in old ? { contentId: "" } : {}) }));
           return <div className={field.type === "textarea" ? "cw-field cw-field-wide" : "cw-field"} key={field.key}><label htmlFor={id}>{field.label}{field.required ? <span aria-hidden="true"> *</span> : null}</label>
@@ -92,7 +116,13 @@ function RecordEditor({ config, seed, row, accounts, contents, linksReady, onClo
       </fieldset>
       {config.finance ? <p className="cw-caption">手工流水仅支持人民币 CNY。已结算金额按收入实收填写；取消的流水不计汇总。</p> : null}
       {error ? <p className="cw-error" role="alert">{error}</p> : null}
-      <footer className="cw-actions"><button className="cw-primary" type="submit" disabled={busy || confirming || !linksReady}>{busy ? "正在保存…" : row ? "保存修改" : "创建记录"}</button>{row ? <button className="cw-danger" type="button" disabled={busy || confirming} onClick={() => setConfirming(true)}>删除记录</button> : null}</footer>
+      {impact && <section className="cw-confirm" role="status">
+        <strong>{labelFor(platformChoices,row?.platform)} · {String(row?.name)} → {mergeInto ? accounts.filter(a=>a.id===mergeInto).map(a=>labelFor(platformChoices,a.platform)+" · "+a.name).join("") : labelFor(platformChoices,form.platform)}</strong>
+        <p>涉及 {impact.works} 条作品、{impact.finance} 笔收支、{impact.reviews} 条直接关联的复盘。历史平台统计会更新，金额不变。</p>
+        <p>确认后先自动备份。合并不能一键撤销。</p>
+        <button type="button" disabled={busy} onClick={()=>setImpact(null)}>返回修改</button>
+      </section>}
+      <footer className="cw-actions"><button className="cw-primary" type="submit" disabled={busy || confirming || !linksReady}>{busy ? changingOwner ? "正在处理…" : "正在保存…" : changingOwner ? impact ? mergeInto ? "备份并确认合并":"备份并修改平台" : "预览影响" : row ? "保存修改" : "创建记录"}</button>{row && !changingOwner ? <button className="cw-danger" type="button" disabled={busy || confirming} onClick={() => setConfirming(true)}>删除记录</button> : null}</footer>
     </form>
     {confirming ? <section className="cw-confirm" role="alertdialog" aria-modal="true" aria-labelledby={`${uid}-delete`}><h3 id={`${uid}-delete`}>确认删除这条{config.singular}？</h3><p>{config.endpoint === "reviews" || config.endpoint === "experiments" ? "删除后无法恢复，请确认已保留需要的内容。" : "记录将从当前列表移除。"}</p><div className="cw-actions"><button type="button" autoFocus disabled={busy} onClick={() => setConfirming(false)}>取消删除</button><button type="button" className="cw-danger" disabled={busy} onClick={() => void save(true)}>{busy ? "正在删除…" : "确认删除"}</button></div></section> : null}
     {row && config.detail && !confirming ? <div className="cw-extra">{config.detail(row)}</div> : null}
@@ -212,7 +242,9 @@ export function RecordsManager({ config, incomeConfig }: { config: WorkspaceConf
   }
   const titles=new Map((endpoint==="contents"?items:contents).map(c=>[c.id,c.title]));
   const query = search.trim().toLocaleLowerCase();
+  const unassigned=endpoint==="accounts"?items.filter(a=>a.name===UNASSIGNED_ACCOUNT_NAME):[];
   const filtered = items.filter((item) => {
+    if(endpoint==="accounts" && item.name===UNASSIGNED_ACCOUNT_NAME) return false;
     const account = endpoint === "accounts" ? item : accountMap.get(String(item.accountId));
     if(pending && (item.direction!=="income" || item.settlementStatus==="cancelled" || Number(item.amountMinor)<=Number(item.settledAmountMinor)))return false;
     if(missing && (!String(item.tags).includes("金额待补") || byContent.has(item.id)))return false;
@@ -254,11 +286,12 @@ export function RecordsManager({ config, incomeConfig }: { config: WorkspaceConf
     {error ? <div className="cw-error" role="alert">{error}<button type="button" onClick={() => { void load(); }}>重试读取</button></div> : null}
     {notice ? <p className="cw-notice" role="status">{notice}</p> : null}
     {loading ? <p className="cw-empty" role="status">正在读取记录…</p> : config.calendar && month ? <MonthGrid month={month} groups={groups} open={open} add={day=>setEditor({row:null,seed:{plannedAt:day+"T09:00",stage:"scheduled"}})} reload={load}/> : filtered.length === 0 ? <p className="cw-empty">暂无匹配记录，可调整筛选或新增{config.singular}。</p> : config.calendar ? <div className="cw-calendar">{Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([date, rows]) => <section key={date}><h2>{date}</h2>{rows.map(recordButton)}</section>)}</div> : endpoint==="reviews" || endpoint==="experiments" ? <div className="cw-list">{visible.map(recordButton)}</div> : <Ledger config={config} rows={visible} accounts={accountMap} titles={titles} income={byContent} open={open}
-      works={contents} grouped={sort==="account"} duplicate={r=>setEditor({row:null,seed:{title:String(r.title),contentType:String(r.contentType??""),accountId:String(r.accountId),stage:"published",publishedAt:localDate(new Date())}})}
+      works={contents} grouped={sort==="account"} duplicate={r=>setEditor({row:null,seed:{title:String(r.title),contentType:String(r.contentType??""),accountId:accountMap.get(String(r.accountId))?.status==="active"?String(r.accountId):"",stage:"published",publishedAt:localDate(new Date())}})}
       ready={linksReady} update={row=>setItems(old=>old.map(r=>r.id===row.id?row:r))}
       collect={(c,f)=>setEditor({row:f??null,income:true,seed:f?undefined:{accountId:String(c.accountId),contentId:c.id,occurredAt:chinaDate(String(c.publishedAt??c.plannedAt)),category:String(c.tags).includes("带货")&&!String(c.tags).includes("约稿")?"affiliate":"brand-deal"}})}
       reload={load}/>}
     {!config.calendar ? <nav className="cw-pagination" aria-label={`${config.singular}分页`}><span>共 {filtered.length} 条 · 第 {currentPage} / {pages} 页</span><button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>上一页</button><button type="button" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)}>下一页</button></nav> : null}
+    {unassigned.length>0 && <aside className="cw-caption">系统分类 · 外部供稿与待归属（{unassigned.map(a=>labelFor(platformChoices,a.platform)).join("、")}）。单独记账，不计入自有账号。</aside>}
     {editor ? <RecordEditor key={editor.row?.id ?? "new"} config={editor.income && incomeConfig ? incomeConfig : config} seed={editor.seed} row={editor.row} accounts={accounts} contents={contents} linksReady={linksReady} onClose={() => setEditor(null)} onSaved={async (message) => { await load(message); }} /> : null}
   </section>;
 }

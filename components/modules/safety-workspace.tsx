@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readApiData, safeClientError } from "../../lib/http/client";
 interface BackupRecord { id: string; createdAt: string; checksum: string }
 interface RestorePreview { counts: Record<string, number>; newRows: number; existingRows: number; conflicts: number; canRestore: boolean }
-const tableNames: Record<string, string> = { accounts: "账号", contents: "内容", finance_entries: "收支", reviews: "复盘", experiments: "实验", content_snapshots: "表现快照", import_batches: "导入批次" };
+const tableNames: Record<string, string> = { accounts: "账号", contents: "内容", finance_entries: "收支", reviews: "复盘", experiments: "实验", content_snapshots: "表现快照", account_aliases: "账号曾用名", imported_row_keys: "导入记录标识", import_batches: "导入批次" };
 async function callSafety<T = BackupRecord[]>(body?: unknown): Promise<T> {
   const response = await fetch("/api/safety", body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
   return readApiData<T>(response);

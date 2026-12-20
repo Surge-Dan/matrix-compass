@@ -80,7 +80,7 @@ function Publication({row,props}:{row:Row;props:Props}){
   }
   return <tr>
     <td><button aria-label={"查看内容 "+row.title} onClick={()=>open(row)} disabled={!!count}>{String(row.serial??"详情")}</button></td>
-    <td><select aria-label={"发布账号 · "+row.title} disabled={!ready||!!count} value={String(row.accountId)} onChange={e=>save("accountId",e.target.value)}>{Array.from(accounts.values()).map(a=><option key={a.id} value={a.id}>{accountName(a)}</option>)}</select></td>
+    <td><select aria-label={"发布账号 · "+row.title} disabled={!ready||!!count} value={String(row.accountId)} onChange={e=>save("accountId",e.target.value)}>{Array.from(accounts.values()).filter(a=>a.status==="active" || a.id===row.accountId).map(a=><option key={a.id} value={a.id}>{accountName(a)}</option>)}</select></td>
     <td title={String(row.title)}>{cell("title","标题")}
       {count?<small>保存中…</small>:null}{Object.entries(error).map(([k,v])=><div role="alert" className="cw-error" key={k}>{v}{draft[k]!==undefined?<button onClick={()=>save(k,draft[k])}>重试</button>:null}</div>)}</td>
     <td>{cell(field,"时间","datetime-local")}</td><td>{cell("contentType","类型")}</td>
@@ -92,6 +92,17 @@ function Publication({row,props}:{row:Row;props:Props}){
 }
 export function Ledger(props:Props){
   const {config,rows,open,titles,accounts}=props;
+  const [changing,setChanging]=useState("");
+  const [failure,setFailure]=useState("");
+  async function toggle(row:Row) {
+    if(changing) return;
+    setChanging(row.id);setFailure("");
+    try {
+      const status=row.status==="active"?"paused":"active";
+      await workspaceApi("/api/accounts?id="+encodeURIComponent(row.id),{method:"PATCH",body:JSON.stringify({status})});
+      await props.reload(status==="paused"?"已停用，历史记录和收入已保留。":"账号已恢复。");
+    } catch(e){setFailure(message(e));} finally{setChanging("");}
+  }
   const profile=config.endpoint==="accounts";
   const today=chinaDate(new Date());
   const monday=new Date(today);
@@ -104,9 +115,12 @@ export function Ledger(props:Props){
   }
   const [hidden,setHidden]=useState<number[]>([]);
   const headers=profile?["账号","本周发布","定位","发布规则","选题方向","变现路径","粉丝量","状态"]:config.finance?["作品 / 备注","账号","类别","金额","已结算","未结算","状态","预计到账"]:["详情","平台与账号","内容主题","发布 / 计划时间","类型","状态","收入","操作"];
-  return <><details className="lg-columns"><summary>显示列</summary><div className="lg-checks">{headers.map((h,i)=>i===0||config.endpoint==="contents"&&i===2?null:<label key={h}><input type="checkbox" checked={!hidden.includes(i)} onChange={()=>setHidden(old=>old.includes(i)?old.filter(k=>k!==i):[...old,i])}/>{h}</label>)}</div></details>
-  <div className="lg-scroll"><table className={[config.endpoint==="contents"?"lg-edit":"",...hidden.map(i=>"lg-hide-"+i)].join(" ")}><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
-    {rows.map((r,i)=><Fragment key={r.id}>{props.grouped && (!i || rows[i-1].accountId!==r.accountId)?<tr className="lg-group"><th colSpan={headers.length-hidden.length}>{accountName(accounts.get(String(r.accountId)))}</th></tr>:null}{profile?<tr key={r.id}><td><button aria-label={"查看账号 "+r.name} onClick={()=>open(r)}>{accountName(r)}</button></td><td>{progress(r)}</td>{["positioning","cadence","topicDirections","monetizationPaths","currentFollowers"].map(k=><td key={k}>{String(r[k]??"—")}</td>)}<td>{labelFor(config.statuses,r.status)}</td></tr>:config.finance?
+  return <>{failure?<p role="alert">{failure}</p>:null}<details className="lg-columns"><summary>显示列</summary><div className="lg-checks">{headers.map((h,i)=>i===0||config.endpoint==="contents"&&i===2?null:<label key={h}><input type="checkbox" checked={!hidden.includes(i)} onChange={()=>setHidden(old=>old.includes(i)?old.filter(k=>k!==i):[...old,i])}/>{h}</label>)}</div></details>
+  <div className="lg-scroll"><table className={[config.endpoint==="contents"?"lg-edit":"",...hidden.map(i=>"lg-hide-"+i)].join(" ")}><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}{profile?<th className="account-actions">操作</th>:null}</tr></thead><tbody>
+    {rows.map((r,i)=><Fragment key={r.id}>{props.grouped && (!i || rows[i-1].accountId!==r.accountId)?<tr className="lg-group"><th colSpan={headers.length-hidden.length}>{accountName(accounts.get(String(r.accountId)))}</th></tr>:null}{profile?<tr key={r.id}><td><button aria-label={"查看账号 "+r.name} onClick={()=>open(r)}>{accountName(r)}</button></td><td>{progress(r)}</td>{["positioning","cadence","topicDirections","monetizationPaths","currentFollowers"].map(k=><td key={k}>{String(r[k]??"—")}</td>)}<td>{labelFor(config.statuses,r.status)}</td>
+      <td className="account-actions"><button type="button" onClick={()=>open(r)}>编辑</button>
+        <button type="button" disabled={!!changing} onClick={()=>void toggle(r)}>{r.status==="active"?"停用":"恢复"}</button>
+      </td></tr>:config.finance?
       <tr key={r.id}><td><button aria-label={"查看流水 "+r.note+" "+r.amountMinor} onClick={()=>open(r)}>{String(titles.get(String(r.contentId))||r.note||"独立流水")}</button><small>{localDate(r.occurredAt,true)}</small></td><td>{accountName(accounts.get(String(r.accountId)))}</td>
       <td>{labelFor(config.fields.find(f=>f.key==="category")?.options??[],r.category)}</td>
       <td>{r.direction==="expense"?"−":""}{yuan(r.amountMinor)}</td><td>{yuan(r.settledAmountMinor)}</td><td>{r.settlementStatus==="cancelled"?"—":yuan(Number(r.amountMinor)-Number(r.settledAmountMinor))}</td><td>{labelFor(config.statuses,r.settlementStatus)}</td><td>{localDate(r.expectedSettlementAt,true)||"—"}</td></tr>:

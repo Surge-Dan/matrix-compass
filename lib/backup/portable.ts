@@ -1,7 +1,7 @@
 import type { DatabaseClient, DatabaseStatement } from "../repositories/database";
 import { sha256Hex } from "./manifest";
 
-export const BACKUP_TABLES = ["import_batches", "accounts", "contents", "finance_entries", "reviews", "experiments", "content_snapshots", "imported_row_keys"] as const;
+export const BACKUP_TABLES = ["import_batches", "accounts", "contents", "finance_entries", "reviews", "experiments", "content_snapshots", "imported_row_keys", "account_aliases"] as const;
 type Row = Record<string, string | number | null>;
 export interface PortableBackup { app: "matrix-compass"; formatVersion: 1; schemaVersion: number; createdAt: string; tables: Record<string, Row[]>; checksum: string }
 async function checksum(backup: Omit<PortableBackup, "checksum">) { return sha256Hex(JSON.stringify(backup)); }
@@ -10,9 +10,10 @@ export async function createPortableBackup(database: DatabaseClient) {
   // D1 batch provides one consistent read transaction across all business tables.
   const batched = database as DatabaseClient & { batch?: (statements: DatabaseStatement[]) => Promise<{ results: Row[] }[]> };
   if (!batched.batch) throw new Error("数据库暂不支持一致性备份，请重启本地服务。");
-  const results = await batched.batch(BACKUP_TABLES.map((table) => database.prepare(`SELECT * FROM ${table} ORDER BY id`)));
+  const tables = await database.prepare("SELECT 1 FROM sqlite_master WHERE name='account_aliases'").first() ? BACKUP_TABLES : BACKUP_TABLES.slice(0,-1);
+  const results = await batched.batch(tables.map((table) => database.prepare(`SELECT * FROM ${table} ORDER BY id`)));
   const meta = await database.prepare("SELECT schema_version AS version FROM matrix_compass_meta WHERE id=1").first<{ version: number }>();
-  const data: Omit<PortableBackup, "checksum"> = { app: "matrix-compass", formatVersion: 1, schemaVersion: meta?.version ?? 0, createdAt: new Date().toISOString(), tables: Object.fromEntries(BACKUP_TABLES.map((table, index) => [table, results[index].results])) };
+  const data: Omit<PortableBackup, "checksum"> = { app: "matrix-compass", formatVersion: 1, schemaVersion: meta?.version ?? 0, createdAt: new Date().toISOString(), tables: Object.fromEntries(tables.map((table, index) => [table, results[index].results])) };
   const backup: PortableBackup = { ...data, checksum: await checksum(data) };
   const id = crypto.randomUUID();
   await database.prepare("INSERT INTO backup_records(id,created_at,checksum,payload) VALUES(?,?,?,?)").bind(id, backup.createdAt, backup.checksum, JSON.stringify(backup)).run();
@@ -23,14 +24,18 @@ export async function previewPortableBackup(database: DatabaseClient, value: unk
   if (!value || typeof value !== "object" || JSON.stringify(value).length > 20 * 1024 * 1024) throw new Error("备份文件无效或超过20MB。");
   let backup = value as PortableBackup;
   const { checksum: actualChecksum, ...data } = backup;
-  const expectedTables = backup.schemaVersion === 5 ? BACKUP_TABLES.filter((table) => table !== "imported_row_keys") : BACKUP_TABLES;
-  if (backup.app !== "matrix-compass" || backup.formatVersion !== 1 || !backup.tables || Object.keys(backup.tables).length !== expectedTables.length || expectedTables.some((table) => !Object.hasOwn(backup.tables, table)) || ![5, 6].includes(backup.schemaVersion) || actualChecksum !== await checksum(data)) throw new Error("备份格式、版本或校验值不匹配，未更改当前数据。");
+  const expectedTables = BACKUP_TABLES.slice(0,backup.schemaVersion === 5 ? -2 : backup.schemaVersion === 6 ? -1 : undefined);
+  if (backup.app !== "matrix-compass" || backup.formatVersion !== 1 || !backup.tables || Object.keys(backup.tables).length !== expectedTables.length || expectedTables.some((table) => !Object.hasOwn(backup.tables, table)) || ![5, 6, 7].includes(backup.schemaVersion) || actualChecksum !== await checksum(data)) throw new Error("备份格式、版本或校验值不匹配，未更改当前数据。");
   if (backup.schemaVersion === 5) backup = { ...backup, tables: { ...backup.tables, imported_row_keys: [] } };
+  const hasAliases = await database.prepare("SELECT 1 FROM sqlite_master WHERE name='account_aliases'").first();
+  if (!hasAliases && backup.schemaVersion===7) throw new Error("请升级工作台后再恢复。");
+  if (backup.schemaVersion < 7) backup = { ...backup, tables: { ...backup.tables, account_aliases: [] } };
   const inserts: DatabaseStatement[] = [];
   let existingRows = 0; let conflicts = 0;
   const counts: Record<string, number> = {};
   const merged: Record<string, Map<string | number | null, Row>> = {};
   for (const table of BACKUP_TABLES) {
+    if(table==="account_aliases" && !hasAliases) continue;
     const rows = backup.tables[table];
     if (!Array.isArray(rows) || rows.length > 20000) throw new Error("备份表结构无效或记录过多。");
     const schema = await database.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
@@ -43,7 +48,7 @@ export async function previewPortableBackup(database: DatabaseClient, value: unk
     const uniqueKey = (row: Row): string | null => {
       if (table === "import_batches") return row.input_hash !== null && ["preview", "committed"].includes(String(row.status)) ? JSON.stringify([row.target, row.input_hash]) : null;
       if (table === "imported_row_keys") return JSON.stringify([row.target, row.row_key]);
-      if (table === "accounts") return JSON.stringify([row.platform, row.name]);
+      if (table === "accounts" || table === "account_aliases") return JSON.stringify([row.platform, row.name]);
       if (table === "contents" && row.external_id !== null) return JSON.stringify([row.account_id, row.external_id]);
       return null;
     };
@@ -64,6 +69,10 @@ export async function previewPortableBackup(database: DatabaseClient, value: unk
         else conflicts += 1;
       } else inserts.push(database.prepare(`INSERT INTO ${table} (${columns.map((column) => `"${column}"`).join(",")}) VALUES (${columns.map(() => "?").join(",")})`).bind(...columns.map((column) => row[column])));
     }
+  }
+  const names = new Set([...merged.accounts.values()].filter(a=>a.deleted_at===null).map(a=>JSON.stringify([a.platform,a.name])));
+  for (const alias of merged.account_aliases?.values() ?? []) {
+    if(!merged.accounts.has(alias.account_id) || names.has(JSON.stringify([alias.platform,alias.name]))) conflicts++;
   }
   // Tombstones remain portable, but live rows must pass the same relationship
   // rules as schema6 write guards (including owner consistency).

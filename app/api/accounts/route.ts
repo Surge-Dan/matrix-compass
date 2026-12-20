@@ -1,3 +1,5 @@
+import { accountChange } from "../../../lib/application/account-change";
+import { UNASSIGNED_ACCOUNT_NAME } from "../../../lib/imports/attribution";
 import { validateAccountInput } from "../../../lib/domain/account";
 import { createAccountRepository, type AccountRecord } from "../../../lib/repositories/accounts";
 
@@ -28,6 +30,7 @@ export async function createAccountsResponse(request: Request, database: Databas
       if (id) return json(existing, 200, requestId);
       return json(await repository.list(), 200, requestId);
     }
+    if(existing?.name===UNASSIGNED_ACCOUNT_NAME) throw new Error("待归属是系统分类，不能修改或删除。");
     const timestamp = new Date().toISOString();
     if (request.method === "DELETE") {
       await repository.remove(id!, timestamp);
@@ -41,6 +44,17 @@ export async function createAccountsResponse(request: Request, database: Databas
     const input = { ...validateAccountInput(body), positioning: body.positioning?.trim() || null, cadence: body.cadence?.trim() || null,
       topicDirections: body.topicDirections?.trim() || null, monetizationPaths: body.monetizationPaths?.trim() || null, currentFollowers: followers };
     if (!["wechat", "xiaohongshu", "douyin", "kuaishou", "bilibili"].includes(input.platform)) throw new Error("请选择有效平台。");
+    if(input.name===UNASSIGNED_ACCOUNT_NAME) throw new Error("请勿使用系统保留名称。");
+    const options=raw as {mergeInto?:string;preview?:boolean;token?:string};
+    const collision=await repository.findByPlatformName(input.platform,input.name);
+    if(collision && collision.id!==id) throw new Error("该平台已有同名账号，请使用合并账号。");
+    if (request.method === "PATCH" && existing && (options.mergeInto || existing.platform!==input.platform)) {
+      if(!options.preview && !options.token) throw new Error("请先预览关联记录，再确认修改平台或合并账号。");
+      const target=options.mergeInto ? await repository.findById(options.mergeInto) : null;
+      if(options.mergeInto && !target) throw new Error("目标账号不存在。");
+      return json(await accountChange(database,existing,{...existing,...input},target,options.preview?undefined:options.token),200,requestId);
+    }
+    if(options.token || options.preview) throw new Error("账号已变化，请刷新后重试。");
     if (request.method === "PATCH") {
       const updated = await repository.update(id!, input, timestamp);
       if (!updated) return json({ code: "NOT_FOUND", message: "记录不存在或已删除。" }, 404, requestId);

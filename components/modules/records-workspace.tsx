@@ -3,12 +3,12 @@
 import { ContentMetricsEditor } from "./content-metrics-editor";
 import { RecordsManager, platformChoices, type Choices, type WorkspaceConfig, type WorkspaceRow } from "./workspace-shared";
 
-const accountStatuses: Choices = [["active", "正常"], ["paused", "暂停"], ["archived", "归档"]];
+const accountStatuses: Choices = [["active", "正常"], ["paused", "已停用"]];
 const stages: Choices = [["idea", "选题中"], ["creating", "创作中"], ["scheduled", "待发布"], ["published", "已发布"], ["reviewed", "已复盘"], ["archived", "已归档"]];
 const settlements: Choices = [["pending", "待结算"], ["partial", "部分结算"], ["settled", "已结算"], ["cancelled", "已取消"], ["overdue", "逾期"]];
 const categories: Choices = [["brand-deal", "品牌合作"], ["platform-share", "平台分成"], ["affiliate", "联盟 / 带货"], ["course", "课程"], ["equipment", "设备成本"], ["other", "其他"]];
 const accountsConfig: WorkspaceConfig = {
-  endpoint: "accounts", title: "账号与选题", singular: "账号", description: "管理平台账号和经营状态；存在有效内容或财务关联时，不能删除、归档或更换平台。", titleKey: "name", statusKey: "status", statuses: accountStatuses,
+  endpoint: "accounts", title: "账号与选题", singular: "账号", description: "点击编辑修改资料或合并账号。停用后保留历史作品和收入，随时可恢复。", titleKey: "name", statusKey: "status", statuses: accountStatuses,
   fields: [{ key: "name", label: "账号名称", required: true }, { key: "platform", label: "平台", type: "select", options: platformChoices, initial: "wechat", required: true }, { key: "status", label: "账号状态", type: "select", options: accountStatuses, initial: "active", required: true },
     {key:"positioning",label:"账号定位"}, {key:"cadence",label:"发布规则"}, {key:"currentFollowers",label:"当前粉丝量"},
     {key:"topicDirections",label:"选题方向",type:"textarea"}, {key:"monetizationPaths",label:"变现路径",type:"textarea"}],
