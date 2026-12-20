@@ -27,6 +27,15 @@ test("工作台八页只读巡检", async ({page}) => {
     expect.soft(stats.overflow).toBeLessThanOrEqual(1);
     if(id==="overview"){
       await expect(page.getByRole("alert")).toHaveCount(0);
+      const metrics=page.locator(".fw-stat-grid button");
+      await expect(metrics.locator(".metric-icon")).toHaveCount(4);
+      for(const theme of ["light","dark"]){
+        await page.evaluate(mode=>document.documentElement.dataset.theme=mode,theme);
+        expect(await metrics.evaluateAll(cards=>new Set(cards.map(card=>getComputedStyle(card).backgroundImage)).size)).toBe(4);
+        if(process.env.STUDIO_CAPTURE==="1"){
+          await page.screenshot({path:test.info().outputPath(theme+".png"),animations:"disabled"});
+        }
+      }
     }
     if(id==="calendar"){
       const trigger=page.getByRole("button",{name:"日历月份"});

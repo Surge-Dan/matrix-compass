@@ -500,22 +500,27 @@ button:focus-visible, a:focus-visible { outline-color:color-mix(in srgb,var(--co
 
 /* Daniel 的创作基地：创作档案工作台。覆盖运营壳层遗留的蓝色与过小字号。 */
 :root {
-  --studio-paper:#f4f4ef;
-  --studio-surface:#fcfcf8;
-  --studio-surface-muted:#eceee7;
-  --studio-ink:#202b26;
-  --studio-muted:#66716b;
-  --studio-line:#d8dcd4;
-  --studio-pine:#2e5a49;
-  --studio-pine-deep:#23483a;
-  --studio-pine-soft:#deebe2;
-  --studio-copper:#9b603a;
-  --studio-copper-soft:#f3e5da;
+  --studio-lilac:#7968da;
+  --studio-gold:#e8ac29;
+  --studio-mint:#12a07d;
+  --studio-coral:#ef7657;
+  --studio-blue:#5387ce;
+  --studio-paper:#f6f8fa;
+  --studio-surface:#ffffff;
+  --studio-surface-muted:#eff3f6;
+  --studio-ink:#17242c;
+  --studio-muted:#546570;
+  --studio-line:#dfe6ea;
+  --studio-pine:#107968;
+  --studio-pine-deep:#075f53;
+  --studio-pine-soft:#d6f3eb;
+  --studio-copper:#b24631;
+  --studio-copper-soft:#ffe9e1;
   --studio-on-accent:#ffffff;
-  --studio-control:#fffefa;
-  --studio-sidebar-start:#edf0ea;
-  --studio-sidebar-end:#e8ebe4;
-  --studio-topbar:rgba(244,244,239,.92);
+  --studio-control:#ffffff;
+  --studio-sidebar-start:#f2f6f8;
+  --studio-sidebar-end:#edf2f5;
+  --studio-topbar:rgba(246,248,250,.92);
   --studio-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%2366716b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --paper:var(--studio-paper);
   --surface:var(--studio-surface);
@@ -542,15 +547,15 @@ body { font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",sans-se
 .operations-workspace { margin-left:244px; }
 .operations-brand { gap:12px; padding:3px 8px 7px; }
 .operations-brand .brand-mark,.operations-mobile-brand .brand-mark { flex:none; position:relative; display:grid; place-items:center; width:42px; height:42px; overflow:hidden; border:1px solid rgba(35,72,58,.14); border-radius:13px; background:var(--studio-pine-deep); box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 8px 17px rgba(35,72,58,.16); }
-.operations-brand strong { color:var(--studio-ink); font:600 16px/1.25 "Noto Serif CJK SC","Source Han Serif SC","Songti SC",serif; letter-spacing:.015em; }
+.operations-brand strong { color:var(--studio-ink); font:700 16px/1.25 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; letter-spacing:.015em; }
 .operations-brand small { color:var(--studio-muted); font-size:12px; letter-spacing:.025em; }
 .operations-sidebar>p { margin:31px 10px 9px; color:var(--studio-muted); font-size:12px; font-weight:500; letter-spacing:.08em; }
 .operations-sidebar nav, .operations-system-nav { gap:5px; }
 .operations-sidebar nav button, .operations-system-nav button { min-height:46px; padding-left:42px; border-radius:9px; color:var(--studio-muted); font-size:15px; font-weight:500; letter-spacing:.01em; }
 .operations-sidebar nav button:hover, .operations-system-nav button:hover { background:rgba(46,90,73,.07); color:var(--studio-pine-deep); }
-.operations-sidebar button[aria-current="page"] { color:var(--studio-pine-deep); background:rgba(252,252,248,.9); box-shadow:0 5px 15px rgba(49,65,57,.055); font-weight:700; }
+.operations-sidebar button[aria-current="page"] { color:var(--studio-pine-deep); background:var(--studio-pine-soft); box-shadow:none; font-weight:700; }
 .operations-system-nav { border-top-color:var(--studio-line); }
-.operations-topbar { min-height:76px; padding:0 34px; border-bottom-color:var(--studio-line); background:var(--studio-topbar); }
+.operations-topbar { min-height:64px; padding:0 34px; border-bottom-color:var(--studio-line); background:var(--studio-topbar); }
 .operations-topbar>div>span, .operations-topbar i { color:var(--studio-muted); font-size:13px; }
 .operations-topbar>div>strong { color:var(--studio-ink); font-size:13px; }
 .operations-source, .operations-source.is-demo { border-color:#c7d9cd; color:var(--studio-pine-deep); background:var(--studio-pine-soft); font-size:12px; font-weight:600; }
@@ -605,7 +610,7 @@ body { font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",sans-se
   :is(a,button:enabled).secondary-action:hover { border-color:var(--studio-pine); }
 }
 .primary-action { color:var(--studio-on-accent); background:var(--studio-pine-deep); }
-.secondary-action { border-color:#cbd5cc; color:var(--studio-pine-deep); background:#f9fbf7; }
+.secondary-action { border-color:#d6e0e5; color:var(--studio-pine-deep); background:#ffffff; }
 .danger-action { border-color:#e3c9c1; color:#994c41; background:#fff6f2; }
 .field-label, .module-hint { color:var(--studio-muted); font-size:13px; }
 .file-picker { min-height:46px; border-color:var(--studio-copper); color:#9d5e38; background:#fffaf6; font-size:14px; }
@@ -676,30 +681,35 @@ body { font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",sans-se
 
 :root[data-theme="dark"] {
   color-scheme:dark;
-  --studio-paper:#151a17;
-  --studio-surface:#1d2420;
-  --studio-surface-muted:#252f29;
-  --studio-ink:#f1f3ed;
-  --studio-muted:#b4bdb5;
-  --studio-line:#3c4a40;
-  --studio-pine:#8dbda4;
-  --studio-pine-deep:#8dbda4;
-  --studio-pine-soft:#293e32;
-  --studio-copper:#dba980;
-  --studio-copper-soft:#453328;
-  --studio-on-accent:#142b20;
-  --studio-control:#19231d;
-  --studio-sidebar-start:#1e2923;
-  --studio-sidebar-end:#18201c;
-  --studio-topbar:rgba(21,26,23,.94);
+  --studio-lilac:#ae9cff;
+  --studio-gold:#ffd16a;
+  --studio-mint:#56d7af;
+  --studio-coral:#ff947b;
+  --studio-blue:#89bbff;
+  --studio-paper:#10171d;
+  --studio-surface:#19242b;
+  --studio-surface-muted:#233038;
+  --studio-ink:#eff7f9;
+  --studio-muted:#afc2cd;
+  --studio-line:#34444e;
+  --studio-pine:#74d8bf;
+  --studio-pine-deep:#74d8bf;
+  --studio-pine-soft:#1d423f;
+  --studio-copper:#ff9981;
+  --studio-copper-soft:#492e29;
+  --studio-on-accent:#082c27;
+  --studio-control:#141e25;
+  --studio-sidebar-start:#162229;
+  --studio-sidebar-end:#111b21;
+  --studio-topbar:rgba(16,23,29,.94);
   --studio-select-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23b4bdb5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --app-positive:#8ac9a3;
   --app-warning:var(--studio-copper);
   --app-danger:#f0afa0;
   --app-shadow:0 16px 42px rgba(0,0,0,.2);
 }
-:root[data-theme="dark"] .operations-sidebar button[aria-current="page"] { color:var(--studio-ink); background:#293b30; }
-:root[data-theme="dark"] .operations-sidebar nav button:hover, :root[data-theme="dark"] .operations-system-nav button:hover { color:var(--studio-ink); background:#293b30; }
+:root[data-theme="dark"] .operations-sidebar button[aria-current="page"] { color:var(--studio-ink); background:#1d423f; }
+:root[data-theme="dark"] .operations-sidebar nav button:hover, :root[data-theme="dark"] .operations-system-nav button:hover { color:var(--studio-ink); background:#1d423f; }
 :root[data-theme="dark"] .operations-source, :root[data-theme="dark"] .operations-source.is-demo { border-color:#476b56; }
 :root[data-theme="dark"] .demo-mode-banner { border-color:var(--studio-line); color:var(--studio-pine); background:var(--studio-pine-soft); }
 :root[data-theme="dark"] .content-compass { background:linear-gradient(145deg,#26352d,#20342a); }
@@ -713,7 +723,7 @@ body { font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",sans-se
 :root[data-theme="dark"] .module-row { border-color:var(--studio-line); }
 :root[data-theme="dark"] .connection-guide-grid article { background:var(--studio-surface-muted); }
 :root[data-theme="dark"] .connection-boundary header>span { color:var(--studio-pine); border-color:var(--studio-line); background:var(--studio-pine-soft); }
-:root[data-theme="dark"] .brand-mark { background:#23483a; }
+:root[data-theme="dark"] .brand-mark { background:#075f53; }
 :root[data-theme="dark"] .skip-link { color:var(--studio-ink); background:var(--studio-surface); }
 
 
@@ -758,3 +768,5 @@ body { font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",sans-se
 .operations-mobile-nav .nav-glyph { display:block; margin:0 auto 3px; }
 .module-form input[type=file] { padding:0; border:0; background:transparent; min-height:42px; }
 .operations-notice { font-size:14px; }
+
+.operations-mobile-brand strong { font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif; letter-spacing:0; }

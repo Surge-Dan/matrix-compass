@@ -82,3 +82,17 @@
 .account-merge { display:grid; gap:7px; margin-bottom:18px; }
 .cw-dialog .cw-fields[hidden] { display:none; }
 @media(max-width:600px){.lg-scroll .account-actions { position:static; }}
+
+.lg-scroll th { background:var(--studio-surface-muted); }
+.lg-scroll th.account-actions { background:var(--studio-surface-muted); }
+.ledger-status,.lg-today b {
+  --tone:var(--studio-mint);
+  display:inline-block; border-radius:99px; padding:4px 10px; white-space:nowrap;
+  font-size:13px; font-weight:600; background:color-mix(in srgb,var(--tone) 16%,var(--studio-surface));
+  color:color-mix(in srgb,var(--tone) 31%,var(--studio-ink));
+}
+.ledger-status:is([data-state="paused"],[data-state="cancelled"]) { --tone:var(--studio-muted); }
+.ledger-status[data-state="partial"] { --tone:var(--studio-lilac); }
+.ledger-status[data-state="pending"] { --tone:var(--studio-gold); }
+.ledger-status[data-state="overdue"],.lg-today button:last-child b { --tone:var(--studio-coral); }
+.lg-today button { display:inline-flex; align-items:center; gap:8px; }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { chinaDate, buildOverview, type OverviewFilters, type OverviewSource } from "../../lib/application/overview";
 import type { OperationsPage } from "../navigation/desktop-sidebar";
 import { readApiData, safeClientError } from "../../lib/http/client";
+import { MetricIcon } from "./metric-icon";
 import { DashboardCharts } from "./dashboard-charts";
 const platformNames: Record<string, string> = { wechat: "微信公众号", xiaohongshu: "小红书", douyin: "抖音", kuaishou: "快手", bilibili: "哔哩哔哩", youtube: "YouTube" };
 const money = (n: number) => new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" }).format(n / 100);
@@ -36,16 +37,16 @@ export function LocalDashboard({ onNavigate }: { onNavigate(page: OperationsPage
     </div>
     {error ? <p role="alert" className="module-error">{error}（保留上次成功读取的数据）</p> : null}
     <div className="fw-stat-grid" aria-label="本地经营记录概况">
-      <button type="button" onClick={() => onNavigate("contents")}><span>内容记录 ↗</span><strong>{result.contentCount}</strong><small>其中已发布 {result.publishedCount} 篇</small></button>
-      <button type="button" onClick={() => onNavigate("finance")}><span>收入合计 ↗</span><strong>{money(result.incomeMinor)}</strong><small>{result.financeCount} 笔已知金额流水</small></button>
-      <button type="button" onClick={() => onNavigate("finance")}><span>已结算 ↗</span><strong>{money(result.settledMinor)}</strong><small>部分结算按已收金额计</small></button>
-      <button type="button" onClick={() => onNavigate("finance")}><span>待结算 ↗</span><strong>{money(result.pendingMinor)}</strong><small>支出 {money(result.expenseMinor)} · 净收益 {money(result.incomeMinor - result.expenseMinor)}</small></button>
+      <button type="button" data-metric="works" onClick={() => onNavigate("contents")}><span>内容记录 ↗<MetricIcon kind="works" /></span><strong>{result.contentCount}</strong><small>其中已发布 {result.publishedCount} 篇</small></button>
+      <button type="button" data-metric="revenue" onClick={() => onNavigate("finance")}><span>收入合计 ↗<MetricIcon kind="revenue" /></span><strong>{money(result.incomeMinor)}</strong><small>{result.financeCount} 笔收支记录</small></button>
+      <button type="button" data-metric="settled" onClick={() => onNavigate("finance")}><span>已结算 ↗<MetricIcon kind="settled" /></span><strong>{money(result.settledMinor)}</strong><small>含部分结算的已收金额</small></button>
+      <button type="button" data-metric="pending" onClick={() => onNavigate("finance")}><span>待结算 ↗<MetricIcon kind="pending" /></span><strong>{money(result.pendingMinor)}</strong><small>支出 {money(result.expenseMinor)} · 净收益 {money(result.incomeMinor - result.expenseMinor)}</small></button>
     </div>
-    <p className="dc-caption"><button type="button" className="text-button" onClick={() => onNavigate("accounts")}>账号与选题 ↗ {result.accountCount} 个自有账号</button><span>含 {result.externalCount} 条外部供稿 / 待归属作品，记账容器不算自有账号。</span></p>
+    <p className="dc-caption"><button type="button" className="text-button" onClick={() => onNavigate("accounts")}>账号与选题 ↗ {result.accountCount} 个自有账号</button><span>含 {result.externalCount} 条外部供稿 / 待归属作品，不计入自有账号。</span></p>
     {result.excludedCurrencyCount ? <p role="status">另有 {result.excludedCurrencyCount} 条非人民币流水，未混入以上人民币汇总。</p> : null}
     <div className="cw-workspace lg-today"><strong>全部账号待办</strong>
-      <button onClick={()=>onNavigate("calendar")}>今日及逾期排期 · {schedule.length}</button>
-      <button onClick={()=>{sessionStorage.setItem("creator-base:due","1");onNavigate("finance");}}>待收款 · {due.length} 笔　逾期 {late.length} 笔</button>
+      <button onClick={()=>onNavigate("calendar")}>今日及逾期排期 <b>{schedule.length}</b></button>
+      <button onClick={()=>{sessionStorage.setItem("creator-base:due","1");onNavigate("finance");}}>待收款 <b>{due.length}</b> 笔{late.length>0 && ` · 逾期 ${late.length} 笔`}</button>
     </div>
     <DashboardCharts result={result} openContent={openContent} openDate={(date) => { window.sessionStorage.setItem("creator-base:content-date", JSON.stringify({ date, platform: filters.platform, accountId: filters.accountId, scope: filters.scope })); onNavigate("contents"); }} filterPlatform={(platform) => setFilters({ ...filters, platform, accountId: "all" })} />
     <div className="fw-chart-grid"><section className="fw-surface"><header><h2>最近内容</h2><button type="button" className="text-button" onClick={() => onNavigate("contents")}>查看全部 ↗</button></header>{result.recent.length ? <ul className="fw-recent-list">{result.recent.map((c) => <li key={c.id}><span>{c.title}</span><small>{source.accounts.find((a) => a.id === c.accountId)?.name}</small><button type="button" className="text-button" onClick={() => openContent(c.id)}>查看作品</button></li>)}</ul> : <p>当前范围暂无内容，可切换到全部历史。</p>}</section><section className="fw-surface"><header><h2>作品表现</h2></header><strong className="fw-large-number">{result.views === null ? "暂无阅读或播放数据" : result.views.toLocaleString("zh-CN")}</strong><p>{result.views === null ? "打开一篇作品，填入阅读量或播放量，保存后即可查看汇总。" : `阅读 / 播放 · ${result.snapshotCount} 篇作品有记录。每篇只算这段时间内最后一次填写的累计值。`}</p><div className="fw-actions"><button type="button" className="secondary-action" onClick={() => onNavigate("contents")}>补录作品表现</button><button type="button" className="text-button" onClick={() => onNavigate("reviews")}>写复盘 ↗</button></div></section></div>

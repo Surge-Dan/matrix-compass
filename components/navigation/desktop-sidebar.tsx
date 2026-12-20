@@ -43,9 +43,8 @@ export function NavGlyph({page}:{page:keyof typeof glyphs}) {
 
 export function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-    <path d="M8 6h7a10 10 0 0 1 0 20H8Z" stroke="#fffef6" strokeWidth="2.4" strokeLinejoin="round"/>
-    <path d="m13 20 2-6 6-2-2 6z" fill="#efba83"/>
-  </svg></span>;
+    <path fill="white" fillRule="evenodd" d="M5 7h12v2h4v3h3v10h-3v3h-4v2H5v-3h2V10H5zM11 11v12h6v-2h3v-8h-3v-2z"/>
+    <path fill="#ffcf59" d="M24 2h2v3h3v2h-3v3h-2V7h-3V5h3z"/></svg></span>;
 }
 
 export function DesktopSidebar({
